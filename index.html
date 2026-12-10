@@ -69,7 +69,22 @@ header{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var
 
 /* composer */
 form#send{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--line)}
-#in{flex:1;resize:none;max-height:120px;padding:10px 14px;border:1px solid var(--line);border-radius:20px;background:var(--bg);color:var(--text);font:inherit;line-height:1.35;outline:none}
+#in{
+  flex:1;
+  resize:none;
+  max-height:120px;
+  overflow-y:auto;
+  appearance:none;
+  -webkit-appearance:none;
+  padding:10px 14px;
+  border:1px solid var(--line);
+  border-radius:20px;
+  background:var(--bg);
+  color:var(--text);
+  font:inherit;
+  line-height:1.35;
+  outline:none;
+}
 #in:focus{border-color:var(--mine)}
 #sb{width:40px;height:40px;border-radius:50%;background:var(--mine);color:#fff;display:grid;place-items:center;flex:none}
 #sb:disabled{opacity:.4;cursor:default}
