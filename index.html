@@ -72,6 +72,7 @@ form#send{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + 
 #in{
   flex:1;
   resize:none;
+  min-height:40px;
   max-height:120px;
   overflow-y:auto;
   scrollbar-width:none;
@@ -351,7 +352,11 @@ onAuthStateChanged(auth, user => {
 
 /* composer */
 const grow = () => {
-  ta.style.height = "40px";
+  ta.style.height = "auto";
+
+  const newHeight = Math.min(ta.scrollHeight, 120);
+
+  ta.style.height = newHeight + "px";
   sb.disabled = !ta.value.trim();
 };
 ta.addEventListener("input", grow);
