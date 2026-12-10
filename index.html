@@ -72,12 +72,10 @@ form#send{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + 
 #in{
   flex:1;
   resize:none;
-  height:40px;
-  min-height:40px;
-  max-height:40px;
+  max-height:120px;
   overflow-y:auto;
-  appearance:none;
-  -webkit-appearance:none;
+  scrollbar-width:none;
+  -ms-overflow-style:none;
   padding:10px 14px;
   border:1px solid var(--line);
   border-radius:20px;
@@ -86,6 +84,10 @@ form#send{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + 
   font:inherit;
   line-height:1.35;
   outline:none;
+}
+
+#in::-webkit-scrollbar{
+  display:none;
 }
 #in:focus{border-color:var(--mine)}
 #sb{width:40px;height:40px;border-radius:50%;background:var(--mine);color:#fff;display:grid;place-items:center;flex:none}
