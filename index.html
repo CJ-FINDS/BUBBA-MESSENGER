@@ -234,8 +234,19 @@ function render(quiet){
   let divEl = null;
 
   /* NEW: find the last message I sent */
-  let lastMine = -1;
-  for (let k = msgs.length - 1; k >= 0; k--) { if (msgs[k].from === me) { lastMine = k; break; } }
+  /* Find the last message the other person has read */
+let lastMineRead = -1;
+
+for (let k = msgs.length - 1; k >= 0; k--) {
+  if (
+    msgs[k].from === me &&
+    !msgs[k].pending &&
+    peerReadAt >= msgs[k].ms
+  ) {
+    lastMineRead = k;
+    break;
+  }
+}
 
   msgs.forEach((m, i) => {
     const p = msgs[i-1], n = msgs[i+1];
@@ -252,10 +263,11 @@ function render(quiet){
     col.append(el("div", "b", m.text));
     if (!cn) {
       const t = el("div", "t", clock(m.ms));
-      /* NEW: Seen tag under my latest sent message */
-      if (i === lastMine && !m.pending && peerReadAt >= m.ms) {
-        t.append(" \u00B7 ", el("span", "seen", "Seen"));
-      }
+      /* Seen tag under the last message actually read */
+/* Seen tag under the last message actually read */
+if (i === lastMineRead) {
+  t.append(" \u00B7 ", el("span", "seen", "Seen"));
+}
       col.append(t);
     }
     row.append(col);
