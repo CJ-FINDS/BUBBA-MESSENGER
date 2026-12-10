@@ -130,6 +130,10 @@ form#send{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+  import {
+  initializeAppCheck,
+  ReCaptchaEnterpriseProvider
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app-check.js";
 /* CHANGED: added doc and setDoc */
 import { initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager, collection, addDoc, query, orderBy, limit, onSnapshot, serverTimestamp, doc, setDoc } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
@@ -183,6 +187,15 @@ if (firebaseConfig.apiKey.startsWith("PASTE")) {
   throw new Error("Firebase config missing");
 }
 const app = initializeApp(firebaseConfig);
+
+// Initialize Firebase App Check
+const appCheck = initializeAppCheck(app, {
+  provider: new ReCaptchaEnterpriseProvider(
+    "PASTE_YOUR_RECAPTCHA_SITE_KEY_HERE"
+  ),
+  isTokenAutoRefreshEnabled: true
+});
+
 const auth = getAuth(app);
 let db;
 try { db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
