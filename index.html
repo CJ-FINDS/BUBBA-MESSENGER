@@ -72,7 +72,9 @@ form#send{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + 
 #in{
   flex:1;
   resize:none;
-  max-height:120px;
+  height:40px;
+  min-height:40px;
+  max-height:40px;
   overflow-y:auto;
   appearance:none;
   -webkit-appearance:none;
@@ -346,7 +348,10 @@ onAuthStateChanged(auth, user => {
 });
 
 /* composer */
-const grow = () => { ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight, 120) + "px"; sb.disabled = !ta.value.trim(); };
+const grow = () => {
+  ta.style.height = "40px";
+  sb.disabled = !ta.value.trim();
+};
 ta.addEventListener("input", grow);
 ta.addEventListener("keydown", e => {
   if (e.key === "Enter" && !e.shiftKey && matchMedia("(pointer:fine)").matches) { e.preventDefault(); $("send").requestSubmit(); }
