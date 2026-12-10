@@ -63,6 +63,7 @@ header{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var
 .theirs.cp .b{border-top-left-radius:6px}.theirs.cn .b{border-bottom-left-radius:6px}
 .pending .b{opacity:.6}
 .t{font-size:11px;color:var(--muted);margin:3px 4px 0}
+.t .seen{color:var(--accent);font-weight:600}
 .ph{width:28px;flex:none}
 #pill{position:absolute;left:50%;transform:translateX(-50%);bottom:76px;background:var(--mine);color:#fff;border-radius:20px;padding:7px 16px;font-size:13px;box-shadow:0 4px 14px rgba(90,60,160,.3)}
 
@@ -109,7 +110,8 @@ form#send{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
-import { initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager, collection, addDoc, query, orderBy, limit, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+/* CHANGED: added doc and setDoc */
+import { initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager, collection, addDoc, query, orderBy, limit, onSnapshot, serverTimestamp, doc, setDoc } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 /* ===== SETTINGS ===== */
 const firebaseConfig = {
@@ -187,7 +189,9 @@ $("loginForm").onsubmit = async e => {
 $("logout").onclick = () => signOut(auth);
 
 /* chat state */
-let me = null, peer = null, unsub = null, msgs = [], seenAt = 0, positioned = false, flashTimer = 0;
+/* CHANGED: added peerReadAt, unsubRead, marked */
+let me = null, peer = null, unsub = null, unsubRead = null, msgs = [], seenAt = 0, positioned = false, flashTimer = 0;
+let peerReadAt = 0, marked = 0;
 const box = $("msgs"), ta = $("in"), sb = $("sb"), pill = $("pill");
 const nearBottom = () => box.scrollHeight - box.scrollTop - box.clientHeight < 120;
 const toBottom = () => { box.scrollTop = box.scrollHeight; pill.hidden = true; };
@@ -210,10 +214,29 @@ function dayLabel(ms){
 const clock = ms => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 const seenKey = () => "seen_" + me;
 
-function render(){
+/* NEW: tell the other person you have read their latest message */
+function markRead(){
+  if (!me || document.visibilityState !== "visible") return;
+  let lastIn = null;
+  for (let k = msgs.length - 1; k >= 0; k--) {
+    if (msgs[k].from !== me && !msgs[k].pending) { lastIn = msgs[k]; break; }
+  }
+  if (!lastIn || lastIn.ms <= marked) return;   // nothing new to report
+  marked = lastIn.ms;
+  setDoc(doc(db, "reads", me), { lastReadAt: serverTimestamp() }, { merge: true })
+    .catch(() => { marked = 0; });
+}
+
+/* CHANGED: render(quiet) - quiet = redraw only, no scrolling (used when the Seen status changes) */
+function render(quiet){
   const wasNear = nearBottom();
   box.textContent = "";
   let divEl = null;
+
+  /* NEW: find the last message I sent */
+  let lastMine = -1;
+  for (let k = msgs.length - 1; k >= 0; k--) { if (msgs[k].from === me) { lastMine = k; break; } }
+
   msgs.forEach((m, i) => {
     const p = msgs[i-1], n = msgs[i+1];
     const newDay = !p || !sameDay(p.ms, m.ms);
@@ -227,21 +250,32 @@ function render(){
     if (!mine) row.append(cn ? el("div", "ph") : avatar(m.from, 28));
     const col = el("div", "col");
     col.append(el("div", "b", m.text));
-    if (!cn) col.append(el("div", "t", clock(m.ms)));
+    if (!cn) {
+      const t = el("div", "t", clock(m.ms));
+      /* NEW: Seen tag under my latest sent message */
+      if (i === lastMine && !m.pending && peerReadAt >= m.ms) {
+        t.append(" \u00B7 ", el("span", "seen", "Seen"));
+      }
+      col.append(t);
+    }
     row.append(col);
     box.append(row);
   });
 
-  const last = msgs[msgs.length - 1];
-  if (!positioned && msgs.length) { positioned = true; divEl ? divEl.scrollIntoView({ block: "start" }) : toBottom(); }
-  else if (last && (last.from === me || wasNear)) toBottom();
-  else if (last && last.from !== me) pill.hidden = false;
+  if (!quiet) {
+    const last = msgs[msgs.length - 1];
+    if (!positioned && msgs.length) { positioned = true; divEl ? divEl.scrollIntoView({ block: "start" }) : toBottom(); }
+    else if (last && (last.from === me || wasNear)) toBottom();
+    else if (last && last.from !== me) pill.hidden = false;
 
-  if (last && document.visibilityState === "visible") { try{ localStorage.setItem(seenKey(), String(last.ms)); }catch(e){} }
+    if (last && document.visibilityState === "visible") { try{ localStorage.setItem(seenKey(), String(last.ms)); }catch(e){} }
+    markRead();   /* NEW */
+  }
 }
 
 function start(){
   msgs = []; positioned = false; box.textContent = "";
+  peerReadAt = 0; marked = 0;   /* NEW */
   try{ seenAt = +localStorage.getItem(seenKey()) || 0; }catch(e){ seenAt = 0; }
   $("peerName").textContent = USERS[peer].name;
   $("peerAv").replaceChildren(avatar(peer, 38));
@@ -254,17 +288,25 @@ function start(){
     }).reverse();
     render();
   }, () => flash("Unable to load messages"));
+
+  /* NEW: listen to when the other person last read the chat */
+  unsubRead = onSnapshot(doc(db, "reads", peer), snap => {
+    const d = snap.exists() ? snap.data() : null;
+    peerReadAt = d && d.lastReadAt ? d.lastReadAt.toMillis() : 0;
+    render(true);
+  }, () => {});
 }
 
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible" || !me) return;
   try{ seenAt = +localStorage.getItem(seenKey()) || 0; }catch(e){}
-  positioned = false; render();
+  positioned = false; render();   /* render() also calls markRead() */
 });
 
 /* auth routing: signed in goes straight to the conversation */
 onAuthStateChanged(auth, user => {
   if (unsub) { unsub(); unsub = null; }
+  if (unsubRead) { unsubRead(); unsubRead = null; }   /* NEW */
   const name = user && user.email && user.email.endsWith(DOMAIN) ? user.email.slice(0, -DOMAIN.length) : null;
   if (user && USERS[name]) {
     me = name; peer = Object.keys(USERS).find(k => k !== me);
