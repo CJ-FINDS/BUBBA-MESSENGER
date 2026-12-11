@@ -64,7 +64,11 @@ header{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var
 .mine.cp .b{border-top-right-radius:6px}.mine.cn .b{border-bottom-right-radius:6px}
 .theirs.cp .b{border-top-left-radius:6px}.theirs.cn .b{border-bottom-left-radius:6px}
 .pending .b{opacity:.6}
-.t{font-size:11px;color:var(--muted);margin:3px 4px 0}
+.t{
+  font-size:11px;
+  color:var(--muted);
+  margin:3px 4px;
+}
 .t .seen{color:var(--accent);font-weight:600}
 .ph{width:28px;flex:none}
 .quote{display:block;margin-bottom:6px;padding:5px 9px;border-radius:8px;border-left:3px solid;cursor:pointer;white-space:normal;font-size:13px;line-height:1.3}
@@ -279,11 +283,14 @@ finally {
 }
 };
 
-/* logout: also wipe the offline message cache so nothing is left on a shared device */
+/* logout */
 $("logout").onclick = async () => {
-  try { await signOut(auth); } catch(e){}
-  try { await terminate(db); await clearIndexedDbPersistence(db); } catch(e){}
-  location.reload();
+  try {
+    await signOut(auth);
+    location.reload();
+  } catch(e) {
+    flash("Unable to log out. Please try again.");
+  }
 };
 
 /* chat state */
@@ -311,6 +318,28 @@ function dayLabel(ms){
   return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" });
 }
 const clock = ms => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+function seenLabel(ms) {
+  const d = new Date(ms);
+  const now = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(now.getDate() - 1);
+
+  const time = d.toLocaleTimeString([], {
+    hour: "numeric",
+    minute: "2-digit"
+  }).replace(/\s/g, "");
+
+  if (d.toDateString() === now.toDateString()) {
+    return "Seen Today " + time;
+  }
+
+  if (d.toDateString() === yesterday.toDateString()) {
+    return "Seen Yesterday " + time;
+  }
+
+  const date = (d.getMonth() + 1) + "/" + d.getDate();
+  return "Seen at " + date + ", " + time;
+}
 const seenKey = () => "seen_" + me;
 
 /* tell the other person you have read their latest message */
@@ -369,7 +398,34 @@ function render(mode){
       bub.append(q);
     }
     bub.append(document.createTextNode(m.text));
+    const isSeen = i === lastMineRead;
+    if (!cn) {
+      const t = el("div", "t", clock(m.ms));
+      col.append(t);
+    } 
     col.append(bub);
+    if (m.from === me && !m.pending) {
+  const status = el("div", "t");
+  const isLatestMine = !msgs.slice(i + 1).some(x => x.from === me);
+
+  status.textContent = peerReadAt >= m.ms
+    ? seenLabel(peerReadAt)
+    : "Delivered";
+
+  if (!isLatestMine) {
+    status.hidden = true;
+
+    bub.addEventListener("click", e => {
+      if (e.target.closest(".quote")) return;
+      status.hidden = !status.hidden;
+    });
+  }
+
+  col.append(status);
+}
+    if (m.pending) {
+  col.append(el("div", "t", "Sending..."));
+}
     const counts = new Map();
     Object.keys(m.reactions).forEach(u => counts.set(m.reactions[u], (counts.get(m.reactions[u]) || 0) + 1));
     if (counts.size) {
@@ -387,17 +443,7 @@ function render(mode){
     rbtn.type = "button"; rbtn.setAttribute("aria-label", "Reply"); rbtn.innerHTML = REPLY_ICON;
     const xbtn = el("button", "rbtn reactb");
     xbtn.type = "button"; xbtn.setAttribute("aria-label", "React"); xbtn.innerHTML = REACT_ICON;
-    const isSeen = i === lastMineRead;
-    if (!cn) {
-      const t = el("div", "t", clock(m.ms));
-      if (isSeen) t.append(" \u00B7 ", el("span", "seen", "Seen"));
-      col.append(t);
-    } else if (isSeen) {
-      /* last-read bubble sits in the middle of a cluster: still show Seen under it */
-      const t = el("div", "t");
-      t.append(el("span", "seen", "Seen"));
-      col.append(t);
-    }
+
     if (mine) row.append(xbtn, rbtn, col); else row.append(col, rbtn, xbtn);
     box.append(row);
   });
