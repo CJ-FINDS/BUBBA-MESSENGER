@@ -1,7 +1,8 @@
+
 {
   "id": "./",
-  "name": "Our Chat",
-  "short_name": "Our Chat",
+  "name": "Bubba Chat",
+  "short_name": "Bubba Chat",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
