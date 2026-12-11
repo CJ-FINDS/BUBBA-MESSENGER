@@ -170,6 +170,33 @@ header{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var
 .rx{display:flex;gap:4px;margin:-7px 8px 2px;position:relative;z-index:1}
 .rx button{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:1px 7px;font-size:13px;line-height:1.5;color:var(--text)}
 .rx button.on{border-color:var(--accent)}
+
+/* Heart reaction pop animation */
+.rx button.heart-pop{
+  animation:heartPop .38s cubic-bezier(.34,1.56,.64,1) both;
+}
+
+@keyframes heartPop{
+  0%{
+    transform:scale(.5);
+    opacity:.4;
+  }
+  65%{
+    transform:scale(1.3);
+    opacity:1;
+  }
+  100%{
+    transform:scale(1);
+    opacity:1;
+  }
+}
+
+@media (prefers-reduced-motion:reduce){
+  .rx button.heart-pop{
+    animation:none;
+  }
+}
+
 #menu #reacts{display:flex;gap:2px;padding:2px 2px 4px;margin-bottom:2px;border-bottom:1px solid var(--line)}
 #menu #reacts button{padding:4px 6px;border-radius:50%;font-size:24px;line-height:1}
 #menu #reacts button.on{background:var(--bg)}
@@ -185,6 +212,33 @@ form#send{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + 
 #in:focus{border-color:var(--mine)}
 #sb{width:40px;height:40px;border-radius:50%;background:var(--mine);color:#fff;display:grid;place-items:center;flex:none}
 #sb:disabled{opacity:.4;cursor:default}
+
+/* Messenger-style send button animation */
+#sb{
+  transition:
+    transform .18s cubic-bezier(.34,1.56,.64,1),
+    background-color .2s ease,
+    opacity .2s ease;
+}
+
+#sb:active:not(:disabled){
+  transform: scale(.82);
+}
+
+#sb svg{
+  transition: transform .2s ease;
+}
+
+#sb:active:not(:disabled) svg{
+  transform: translate(2px,-2px);
+}
+
+@media (prefers-reduced-motion: reduce){
+  #sb, #sb svg{
+    transition:none;
+  }
+}
+
 #sb svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 
 /* reply preview above the composer */
@@ -203,7 +257,33 @@ form#send{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + 
 /* swipe to reply */
 #msgs{overflow-x:hidden}
 .b{touch-action:pan-y}
-.row{position:relative;transition:transform .18s ease}
+
+.row{
+  position:relative;
+  transition:transform .18s ease;
+}
+
+.row.message-enter{
+  animation:messageEnter .28s cubic-bezier(.2,.8,.2,1) both;
+}
+
+@keyframes messageEnter{
+  from{
+    opacity:0;
+    transform:translateY(12px) scale(.97);
+  }
+  to{
+    opacity:1;
+    transform:translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion:reduce){
+  .row.message-enter{
+    animation:none;
+  }
+}
+
 .row.sw{transition:none;transform:translateX(var(--sw,0px))}
 .row.sw::before{content:"\21A9";position:absolute;left:-34px;top:50%;transform:translateY(-50%);font-size:22px;line-height:1;color:var(--accent);opacity:var(--op,0)}
 </style>
@@ -395,6 +475,9 @@ $("logout").onclick = async () => {
 let me = null, peer = null, unsub = null, unsubRead = null, unsubTyping = null, msgs = [], seenAt = 0, positioned = false, flashTimer = 0;
 let peerReadAt = 0, marked = 0;
 let openStatusId = null;
+let hasInitialSnapshot = false;
+const animateIds = new Set();
+const animateHeartIds = new Set();
 let replyTo = null, menuId = null;   // reply being written / message the long-press menu is open on
 let limitN = PAGE, older = null;   // older = scroll position saved while loading more history
 const box = $("msgs"), ta = $("in"), sb = $("sb"), pill = $("pill");
@@ -491,6 +574,12 @@ function render(mode){
     const cp = link(p, m) && !divHere, cn = link(m, n);
     const mine = m.from === me;
     const row = el("div", "row " + (mine ? "mine" : "theirs") + (cp ? " cp" : " sp") + (cn ? " cn" : "") + (m.pending ? " pending" : ""));
+row.dataset.id = m.id;
+
+if (animateIds.has(m.id)) {
+  row.classList.add("message-enter");
+  animateIds.delete(m.id);
+}
     row.dataset.id = m.id;
     if (!mine) row.append(cn ? el("div", "ph") : avatar(m.from, 28));
     const col = el("div", "col");
@@ -539,6 +628,10 @@ if (m.from === me && !m.pending) {
       REACTIONS.forEach(([e, name]) => {
         const n = counts.get(e); if (!n) return;
         const c = el("button", m.reactions[me] === e ? "on" : "", n > 1 ? e + " " + n : e);
+        if (animateHeartIds.has(m.id) && e === "\u2764\uFE0F") {
+  c.classList.add("heart-pop");
+  animateHeartIds.delete(m.id);
+}
         c.type = "button"; c.dataset.emoji = e;
         c.setAttribute("aria-label", name + " reaction" + (n > 1 ? " x" + n : "") + (m.reactions[me] === e ? ", yours. Tap to remove" : ""));
         rx.append(c);
@@ -582,7 +675,34 @@ function listen(){
       const sent = d.data().createdAt != null;   // false only while a brand-new message is still being sent
       return { id: d.id, reply: parseReply(x.replyTo), reactions: parseReactions(x.reactions), from: x.from, text: x.text, ms: x.createdAt ? x.createdAt.toMillis() : Date.now(), pending: d.metadata.hasPendingWrites && !sent };
     }).reverse();
-    announce(prev, msgs);
+
+
+    if (hasInitialSnapshot && !older) {
+  const previousMessages = new Map(prev.map(m => [m.id, m]));
+
+  msgs.forEach(m => {
+    const old = previousMessages.get(m.id);
+
+    if (!old) {
+      animateIds.add(m.id);
+      return;
+    }
+
+    const heartAdded = Object.keys(m.reactions).some(uid =>
+      m.reactions[uid] === "\u2764\uFE0F" &&
+      old.reactions[uid] !== "\u2764\uFE0F"
+    );
+
+    if (heartAdded) {
+      animateHeartIds.add(m.id);
+    }
+  });
+}
+
+
+hasInitialSnapshot = true;
+
+announce(prev, msgs);
     let mode;
     if (older) {
       if (msgs.length > older.n || !snap.metadata.fromCache) { mode = older; older = null; }
@@ -618,6 +738,9 @@ function loadOlder(){
 
 function start(){
   msgs = []; positioned = false; box.textContent = "";
+  hasInitialSnapshot = false;
+animateIds.clear();
+animateHeartIds.clear();
   peerReadAt = 0; marked = 0; limitN = PAGE; older = null;
   clearReply(); closeMenu();
   try{ seenAt = +localStorage.getItem(seenKey()) || 0; }catch(e){ seenAt = 0; }
@@ -684,12 +807,17 @@ REACTIONS.forEach(([e, name]) => {
   $("reacts").append(b);
 });
 
+
 function react(id, emoji){
   const m = msgs.find(x => x.id === id);
   if (!m || m.pending || !me) return;
-  const val = m.reactions[me] === emoji ? deleteField() : emoji;   // same emoji again removes it
+
+  const adding = m.reactions[me] !== emoji;
+  const val = adding ? emoji : deleteField();
+
   updateDoc(doc(db, "messages", id), new FieldPath("reactions", me), val).catch(() => flash("Reaction not saved"));
 }
+
 $("reacts").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
   const id = menuId;
