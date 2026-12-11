@@ -394,6 +394,7 @@ $("logout").onclick = async () => {
 /* chat state */
 let me = null, peer = null, unsub = null, unsubRead = null, unsubTyping = null, msgs = [], seenAt = 0, positioned = false, flashTimer = 0;
 let peerReadAt = 0, marked = 0;
+let openStatusId = null;
 let replyTo = null, menuId = null;   // reply being written / message the long-press menu is open on
 let limitN = PAGE, older = null;   // older = scroll position saved while loading more history
 const box = $("msgs"), ta = $("in"), sb = $("sb"), pill = $("pill");
@@ -486,7 +487,7 @@ function render(mode){
     if (newDay) box.append(el("div", "day", dayLabel(m.ms)));
     let divHere = false;
     if (!divEl && seenAt > 0 && m.from !== me && m.ms > seenAt && !m.pending) { divEl = el("div", "newdiv", "New messages"); box.append(divEl); divHere = true; }
-    const link = (a, b) => a && b && a.from === b.from && sameDay(a.ms, b.ms) && b.ms - a.ms < 300000;
+    const link = (a, b) => a && b && a.from === b.from && sameDay(a.ms, b.ms) && b.ms - a.ms < 600000;
     const cp = link(p, m) && !divHere, cn = link(m, n);
     const mine = m.from === me;
     const row = el("div", "row " + (mine ? "mine" : "theirs") + (cp ? " cp" : " sp") + (cn ? " cn" : "") + (m.pending ? " pending" : ""));
@@ -503,27 +504,28 @@ function render(mode){
     }
     bub.append(document.createTextNode(m.text));
     const isSeen = i === lastMineRead;
-    if (!cn) {
-      const t = el("div", "t", clock(m.ms));
-      col.append(t);
-    } 
-    col.append(bub);
-    if (m.from === me && !m.pending) {
+
+if (!cp) {
+  const t = el("div", "t", clock(m.ms));
+  col.append(t);
+}
+
+col.append(bub);
+if (m.from === me && !m.pending) {
   const status = el("div", "t");
-  const isLatestMine = !msgs.slice(i + 1).some(x => x.from === me);
 
   status.textContent = peerReadAt >= m.ms
     ? seenLabel(peerReadAt)
     : "Sent";
 
-  if (!isLatestMine) {
-    status.hidden = true;
+  status.hidden = openStatusId !== m.id;
 
-    bub.addEventListener("click", e => {
-      if (e.target.closest(".quote")) return;
-      status.hidden = !status.hidden;
-    });
-  }
+  bub.addEventListener("click", e => {
+    if (e.target.closest(".quote")) return;
+
+    openStatusId = openStatusId === m.id ? null : m.id;
+    render("quiet");
+  });
 
   col.append(status);
 }
