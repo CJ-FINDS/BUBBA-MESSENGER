@@ -382,10 +382,11 @@ function seenLabel(ms) {
   const yesterday = new Date();
   yesterday.setDate(now.getDate() - 1);
 
-  const time = d.toLocaleTimeString([], {
+  const time = d.toLocaleTimeString("en-US", {
     hour: "numeric",
-    minute: "2-digit"
-  }).replace(/\s/g, "");
+    minute: "2-digit",
+    hour12: true
+  });
 
   if (d.toDateString() === now.toDateString()) {
     return "Seen Today " + time;
@@ -394,6 +395,10 @@ function seenLabel(ms) {
   if (d.toDateString() === yesterday.toDateString()) {
     return "Seen Yesterday " + time;
   }
+
+  const date = (d.getMonth() + 1) + "/" + d.getDate();
+  return "Seen at " + date + ", " + time;
+}
 
   const date = (d.getMonth() + 1) + "/" + d.getDate();
   return "Seen at " + date + ", " + time;
