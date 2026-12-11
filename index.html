@@ -464,7 +464,7 @@ function render(mode){
 
   status.textContent = peerReadAt >= m.ms
     ? seenLabel(peerReadAt)
-    : "Delivered";
+    : "Sent";
 
   if (!isLatestMine) {
     status.hidden = true;
