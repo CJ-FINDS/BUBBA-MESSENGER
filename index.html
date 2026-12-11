@@ -79,6 +79,7 @@ header{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var
 @media (hover:none){.b{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
 .row.hl .b{animation:hl 1.4s ease-out}
 @keyframes hl{0%,55%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:0 0 0 3px transparent}}
+@media (prefers-reduced-motion:reduce){.row.hl .b{animation:none;box-shadow:0 0 0 3px var(--accent)}.row{transition:none}#msgs{scroll-behavior:auto}}
 #pill{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;background:var(--mine);color:#fff;border-radius:20px;padding:7px 16px;font-size:13px;box-shadow:0 4px 14px rgba(90,60,160,.3)}
 
 /* composer */
@@ -102,6 +103,7 @@ form#send{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + 
 #menu{position:fixed;z-index:50;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 24px rgba(40,20,90,.25);padding:4px}
 #menu button{display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:10px;font-size:15px;color:var(--text)}
 #menu button:active{background:var(--bg)}
+
 /* swipe to reply */
 #msgs{overflow-x:hidden}
 .b{touch-action:pan-y}
@@ -133,7 +135,7 @@ form#send{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + 
     </button>
   </header>
   <div id="wrap">
-    <div id="msgs"></div>
+    <div id="msgs" role="log" aria-live="polite" aria-relevant="additions" aria-label="Messages"></div>
     <button id="pill" hidden>New message</button>
   </div>
   <div id="replybar" hidden>
@@ -454,7 +456,7 @@ ta.addEventListener("keydown", e => { if (e.key === "Escape") clearReply(); });
 function jumpTo(id){
   const row = id && box.querySelector('.row[data-id="' + CSS.escape(id) + '"]');
   if (!row) { flash("Original message is older. Load older messages first."); return; }
-  row.scrollIntoView({ block: "center", behavior: "smooth" });
+  row.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   row.classList.add("hl");
   setTimeout(() => row.classList.remove("hl"), 1500);
 }
@@ -506,6 +508,41 @@ box.addEventListener("contextmenu", e => {
   if (menu.hidden) openMenu(b.closest(".row"));
 });
 document.addEventListener("pointerdown", e => { if (!menu.hidden && !menu.contains(e.target)) closeMenu(); }, true);
+
+/* phone: swipe a bubble to the right to reply */
+const SW_MAX = 72, SW_AT = 56;
+let sw = null;
+box.addEventListener("pointerdown", e => {
+  if (e.pointerType === "mouse") return;
+  const b = e.target.closest(".b");
+  if (!b) return;
+  sw = { row: b.closest(".row"), x: e.clientX, y: e.clientY, on: false, dx: 0 };
+});
+box.addEventListener("pointermove", e => {
+  if (!sw) return;
+  const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
+  if (!sw.on) {
+    if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { sw = null; return; }
+    if (dx > 12 && dx > Math.abs(dy)) sw.on = true; else return;
+  }
+  lpCancel();
+  sw.dx = Math.min(Math.max(dx, 0), SW_MAX);
+  sw.row.classList.add("sw");
+  sw.row.style.setProperty("--sw", sw.dx + "px");
+  sw.row.style.setProperty("--op", Math.min(sw.dx / SW_AT, 1));
+});
+const swEnd = e => {
+  if (!sw) return;
+  const s = sw; sw = null;
+  s.row.classList.remove("sw");
+  s.row.style.removeProperty("--sw");
+  s.row.style.removeProperty("--op");
+  if (e.type === "pointerup" && s.on && s.dx >= SW_AT && s.row.isConnected) {
+    const m = msgs.find(x => x.id === s.row.dataset.id);
+    if (m) { try{ if (navigator.vibrate) navigator.vibrate(12); }catch(_){} setReply(m); }
+  }
+};
+["pointerup", "pointercancel"].forEach(t => box.addEventListener(t, swEnd));
 
 /* computer: hover button, and tapping a quote jumps to the original */
 box.addEventListener("click", e => {
