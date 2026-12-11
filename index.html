@@ -128,9 +128,22 @@ header{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var
 .row{display:flex;align-items:flex-end;gap:8px;padding:0 12px;margin-top:2px}
 .row.sp{margin-top:10px}
 .row.mine{justify-content:flex-end}
-.col{display:flex;flex-direction:column;max-width:76%}
+.col{
+  display:flex;
+  flex-direction:column;
+  max-width:76%;
+  min-width:0;
+}
 .mine .col{align-items:flex-end}
-.b{padding:8px 13px;border-radius:18px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
+.b{
+  padding:8px 13px;
+  border-radius:18px;
+  line-height:1.4;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  word-break:normal;
+  min-width:0;
+}
 .mine .b{background:var(--mine);color:#fff}
 .theirs .b{background:var(--theirs);color:var(--text)}
 .mine.cp .b{border-top-right-radius:6px}.mine.cn .b{border-bottom-right-radius:6px}
