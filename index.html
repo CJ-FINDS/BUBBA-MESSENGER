@@ -102,6 +102,12 @@ form#send{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + 
 #menu{position:fixed;z-index:50;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 24px rgba(40,20,90,.25);padding:4px}
 #menu button{display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:10px;font-size:15px;color:var(--text)}
 #menu button:active{background:var(--bg)}
+/* swipe to reply */
+#msgs{overflow-x:hidden}
+.b{touch-action:pan-y}
+.row{position:relative;transition:transform .18s ease}
+.row.sw{transition:none;transform:translateX(var(--sw,0px))}
+.row.sw::before{content:"\21A9";position:absolute;left:-34px;top:50%;transform:translateY(-50%);font-size:22px;line-height:1;color:var(--accent);opacity:var(--op,0)}
 </style>
 </head>
 <body>
