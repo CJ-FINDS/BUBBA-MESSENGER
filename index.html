@@ -77,6 +77,13 @@ header{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var
 .rbtn svg,#menu svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 @media (hover:hover){.row:hover .rbtn{display:grid}}
 @media (hover:none){.b{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.rx{display:flex;gap:4px;margin:-7px 8px 2px;position:relative;z-index:1}
+.rx button{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:1px 7px;font-size:13px;line-height:1.5;color:var(--text)}
+.rx button.on{border-color:var(--accent)}
+#menu #reacts{display:flex;gap:2px;padding:2px 2px 4px;margin-bottom:2px;border-bottom:1px solid var(--line)}
+#menu #reacts button{padding:4px 6px;border-radius:50%;font-size:24px;line-height:1}
+#menu #reacts button.on{background:var(--bg)}
 .row.hl .b{animation:hl 1.4s ease-out}
 @keyframes hl{0%,55%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:0 0 0 3px transparent}}
 @media (prefers-reduced-motion:reduce){.row.hl .b{animation:none;box-shadow:0 0 0 3px var(--accent)}.row{transition:none}#msgs{scroll-behavior:auto}}
@@ -135,7 +142,8 @@ form#send{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + 
     </button>
   </header>
   <div id="wrap">
-    <div id="msgs" role="log" aria-live="polite" aria-relevant="additions" aria-label="Messages"></div>
+    <div id="msgs" aria-label="Messages"></div>
+    <div id="live" class="sr" aria-live="polite" aria-atomic="true"></div>
     <button id="pill" hidden>New message</button>
   </div>
   <div id="replybar" hidden>
@@ -147,6 +155,7 @@ form#send{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + 
     <button id="sb" type="submit" disabled aria-label="Send"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
   </form>
   <div id="menu" hidden>
+    <div id="reacts" role="group" aria-label="React to message"></div>
     <button type="button" id="menuReply"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v3"/></svg>Reply</button>
   </div>
 </div>
@@ -155,7 +164,7 @@ form#send{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app-check.js";
-import { initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager, terminate, clearIndexedDbPersistence, collection, addDoc, query, orderBy, limit, onSnapshot, serverTimestamp, doc, setDoc } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+import { initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager, terminate, clearIndexedDbPersistence, collection, addDoc, query, orderBy, limit, onSnapshot, serverTimestamp, doc, setDoc, updateDoc, deleteField, FieldPath } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 /* ===== SETTINGS ===== */
 const firebaseConfig = {
@@ -181,6 +190,10 @@ const $ = id => document.getElementById(id);
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
 const REPLY_ICON = '<svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v3"/></svg>';
 const parseReply = r => r && typeof r === "object" ? { id: String(r.id || ""), from: r.from, text: String(r.text || "") } : null;
+const REACTIONS = [["\u2764\uFE0F","Love"],["\uD83D\uDE06","Haha"],["\uD83D\uDE2E","Wow"],["\uD83D\uDE22","Sad"],["\uD83D\uDE20","Angry"],["\uD83D\uDC4D","Like"]];
+const REACT_ICON = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9.5h.01M15 9.5h.01"/></svg>';
+const rLabel = e => (REACTIONS.find(x => x[0] === e) || [])[1] || "";
+const parseReactions = r => { const o = {}; if (r && typeof r === "object") for (const k in r) if (USERS[k] && REACTIONS.some(x => x[0] === r[k])) o[k] = r[k]; return o; };
 const GENERIC = '<svg viewBox="0 0 40 40"><circle cx="20" cy="15" r="7" fill="currentColor"/><path d="M6 36c1-8 7-12 14-12s13 4 14 12z" fill="currentColor"/></svg>';
 
 /* theme */
@@ -327,8 +340,23 @@ function render(mode){
     }
     bub.append(document.createTextNode(m.text));
     col.append(bub);
+    const counts = new Map();
+    Object.keys(m.reactions).forEach(u => counts.set(m.reactions[u], (counts.get(m.reactions[u]) || 0) + 1));
+    if (counts.size) {
+      const rx = el("div", "rx");
+      REACTIONS.forEach(([e, name]) => {
+        const n = counts.get(e); if (!n) return;
+        const c = el("button", m.reactions[me] === e ? "on" : "", n > 1 ? e + " " + n : e);
+        c.type = "button"; c.dataset.emoji = e;
+        c.setAttribute("aria-label", name + " reaction" + (n > 1 ? " x" + n : "") + (m.reactions[me] === e ? ", yours. Tap to remove" : ""));
+        rx.append(c);
+      });
+      col.append(rx);
+    }
     const rbtn = el("button", "rbtn");
     rbtn.type = "button"; rbtn.setAttribute("aria-label", "Reply"); rbtn.innerHTML = REPLY_ICON;
+    const xbtn = el("button", "rbtn reactb");
+    xbtn.type = "button"; xbtn.setAttribute("aria-label", "React"); xbtn.innerHTML = REACT_ICON;
     const isSeen = i === lastMineRead;
     if (!cn) {
       const t = el("div", "t", clock(m.ms));
@@ -340,7 +368,7 @@ function render(mode){
       t.append(el("span", "seen", "Seen"));
       col.append(t);
     }
-    if (mine) row.append(rbtn, col); else row.append(col, rbtn);
+    if (mine) row.append(xbtn, rbtn, col); else row.append(col, rbtn, xbtn);
     box.append(row);
   });
 
@@ -366,17 +394,37 @@ function listen(){
   if (unsub) { unsub(); unsub = null; }
   const q = query(collection(db, "messages"), orderBy("createdAt", "desc"), limit(limitN));
   unsub = onSnapshot(q, { includeMetadataChanges: true }, snap => {
+    const prev = msgs;
     msgs = snap.docs.map(d => {
       const x = d.data({ serverTimestamps: "estimate" });
-      return { id: d.id, reply: parseReply(x.replyTo), from: x.from, text: x.text, ms: x.createdAt ? x.createdAt.toMillis() : Date.now(), pending: d.metadata.hasPendingWrites };
+      const sent = d.data().createdAt != null;   // false only while a brand-new message is still being sent
+      return { id: d.id, reply: parseReply(x.replyTo), reactions: parseReactions(x.reactions), from: x.from, text: x.text, ms: x.createdAt ? x.createdAt.toMillis() : Date.now(), pending: d.metadata.hasPendingWrites && !sent };
     }).reverse();
+    announce(prev, msgs);
     let mode;
     if (older) {
       if (msgs.length > older.n || !snap.metadata.fromCache) { mode = older; older = null; }
       else mode = "quiet";   // cache answered first; wait for the server
+    } else if (positioned && prev.length === msgs.length && prev.every((p, i) => p.id === msgs[i].id)) {
+      mode = "quiet";   // same messages (a reaction or a delivery tick changed): redraw without moving the scroll
     }
     render(mode);
   }, () => flash("Unable to load messages"));
+}
+
+/* tell screen readers only about what is new (the list itself is rebuilt on every change) */
+function announce(prev, cur){
+  if (!me || !prev.length) return;
+  const known = new Map(prev.map(m => [m.id, m]));
+  const lastMs = prev[prev.length - 1].ms, say = [];
+  const who = (USERS[peer] || {}).name || "";
+  cur.forEach(m => {
+    const old = known.get(m.id);
+    if (!old) { if (m.from !== me && m.ms >= lastMs) say.push(who + ": " + m.text); return; }
+    const r = m.reactions[peer];
+    if (r && r !== old.reactions[peer]) say.push(who + " reacted " + rLabel(r) + " to: " + String(m.text).slice(0, 60));
+  });
+  if (say.length) $("live").textContent = say.join(". ");
 }
 
 function loadOlder(){
@@ -432,6 +480,25 @@ onAuthStateChanged(auth, user => {
 
 /* ===== reply ===== */
 const menu = $("menu");
+REACTIONS.forEach(([e, name]) => {
+  const b = el("button", "", e);
+  b.type = "button"; b.dataset.emoji = e; b.setAttribute("aria-label", name);
+  $("reacts").append(b);
+});
+
+function react(id, emoji){
+  const m = msgs.find(x => x.id === id);
+  if (!m || m.pending || !me) return;
+  const val = m.reactions[me] === emoji ? deleteField() : emoji;   // same emoji again removes it
+  updateDoc(doc(db, "messages", id), new FieldPath("reactions", me), val).catch(() => flash("Reaction not saved"));
+}
+$("reacts").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const id = menuId;
+  closeMenu();
+  try{ if (navigator.vibrate) navigator.vibrate(8); }catch(_){}
+  if (id) react(id, b.dataset.emoji);
+};
 
 function setReply(m){
   const was = nearBottom();
@@ -463,12 +530,14 @@ function jumpTo(id){
 
 /* phone: long-press a bubble to get the Reply menu */
 function closeMenu(){ menu.hidden = true; menuId = null; }
-function openMenu(row){
+function openMenu(row, reactOnly){
   if (!row || !row.isConnected) return;
   const m = msgs.find(x => x.id === row.dataset.id);
   if (!m) return;
   const r = row.querySelector(".b").getBoundingClientRect();
   menuId = m.id;
+  $("menuReply").style.display = reactOnly ? "none" : "";
+  $("reacts").querySelectorAll("button").forEach(b => b.classList.toggle("on", m.reactions[me] === b.dataset.emoji));
   menu.hidden = false;
   const mw = menu.offsetWidth, mh = menu.offsetHeight;
   let top = r.top - mh - 8;
@@ -544,8 +613,39 @@ const swEnd = e => {
 };
 ["pointerup", "pointercancel"].forEach(t => box.addEventListener(t, swEnd));
 
+/* double-tap (phone) or double-click (computer) a message to give it a heart */
+const HEART = REACTIONS[0][0];
+function heart(row){
+  const m = row && msgs.find(x => x.id === row.dataset.id);
+  if (!m || m.pending || m.reactions[me] === HEART) return;   // never un-hearts: remove it from the chip or menu
+  try{ if (navigator.vibrate) navigator.vibrate(10); }catch(_){}
+  react(m.id, HEART);
+}
+let tapDown = null, lastTap = { id: "", t: 0 };
+box.addEventListener("pointerdown", e => {
+  tapDown = e.pointerType !== "mouse" && e.target.closest(".b") && !e.target.closest(".quote") ? { x: e.clientX, y: e.clientY, t: Date.now() } : null;
+});
+box.addEventListener("pointerup", e => {
+  const d = tapDown; tapDown = null;
+  if (!d || !menu.hidden) return;   // not a touch on a bubble, or a long-press menu is open
+  const now = Date.now();
+  if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10 || now - d.t > 300) { lastTap = { id: "", t: 0 }; return; }
+  const row = e.target.closest(".row");
+  if (!row) return;
+  if (lastTap.id === row.dataset.id && now - lastTap.t < 350) { lastTap = { id: "", t: 0 }; heart(row); }
+  else lastTap = { id: row.dataset.id, t: now };
+});
+box.addEventListener("dblclick", e => {
+  if (!matchMedia("(hover:hover)").matches || e.target.closest(".quote")) return;
+  if (e.target.closest(".b")) heart(e.target.closest(".row"));
+});
+
 /* computer: hover button, and tapping a quote jumps to the original */
 box.addEventListener("click", e => {
+  const chip = e.target.closest(".rx button");
+  if (chip) { react(chip.closest(".row").dataset.id, chip.dataset.emoji); return; }
+  const xb = e.target.closest(".reactb");
+  if (xb) { openMenu(xb.closest(".row"), true); return; }
   const rb = e.target.closest(".rbtn");
   if (rb) {
     const m = msgs.find(x => x.id === rb.closest(".row").dataset.id);
