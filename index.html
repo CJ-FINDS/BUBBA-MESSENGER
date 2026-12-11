@@ -422,7 +422,7 @@ function render(mode){
     const col = el("div", "col");
     const bub = el("div", "b");
     if (m.reply) {
-      const qn = m.reply.from === me ? "You" : "Other participant";
+      const qn = m.reply.from === me ? "You" : "Bubba Patotiee";
       const q = el("div", "quote");
       q.dataset.reply = m.reply.id;
       q.append(el("b", "", qn), el("span", "", m.reply.text));
@@ -524,7 +524,7 @@ function announce(prev, cur){
   if (!me || !prev.length) return;
   const known = new Map(prev.map(m => [m.id, m]));
   const lastMs = prev[prev.length - 1].ms, say = [];
-  const who = "Other participant";
+  const who = "Bubba Patotiee";
   cur.forEach(m => {
     const old = known.get(m.id);
     if (!old) { if (m.from !== me && m.ms >= lastMs) say.push(who + ": " + m.text); return; }
@@ -557,7 +557,7 @@ function start(){
     peerReadAt = d && d.lastReadAt ? d.lastReadAt.toMillis() : 0;
     render("quiet");
   }, () => {});
-  /* listen for the other participant's typing status */
+  /* listen for the bubba patotiee 's typing status */
 unsubTyping = onSnapshot(doc(db, "typing", peer), snap => {
   const d = snap.exists() ? snap.data() : null;
 
@@ -624,7 +624,7 @@ $("reacts").onclick = e => {
 
 function setReply(m){
   const was = nearBottom();
-  const name = m.from === me ? "yourself" : "Other participant";
+  const name = m.from === me ? "yourself" : "Bubba Patotiee";
   replyTo = { id: m.id, from: m.from, text: String(m.text || "").slice(0, 120) };
   $("rbName").textContent = "Replying to " + name;
   $("rbText").textContent = String(m.text || "");
