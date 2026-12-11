@@ -124,8 +124,20 @@ form#send{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + 
 <div id="login" class="view" hidden>
   <form class="login-box" id="loginForm">
     <h1>Our Chat</h1>
-    <input id="u" placeholder="Username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
-    <input id="p" type="password" placeholder="Password" autocomplete="current-password" required>
+    <input
+  id="u"
+  type="email"
+  placeholder="Email address"
+  autocomplete="username"
+  required
+>
+<input
+  id="p"
+  type="password"
+  placeholder="Password"
+  autocomplete="current-password"
+  required
+>
     <button class="go" id="goBtn" type="submit">Log in</button>
     <div class="err" id="err"></div>
   </form>
@@ -177,11 +189,10 @@ const firebaseConfig = {
   measurementId: "G-FWQ8BJH4F6"
 };
 
-const DOMAIN = "@messenger.app";   // usernames become username@messenger.app in Firebase
-const USERS = {                    // add a photo later: photo: "photos/chanchan.jpg"
-  "chanchan.tumulak":   { name: "Chanchan", photo: "" },
-  "jeddahmaedescartin": { name: "Jeddah",   photo: "" }
-};
+const ALLOWED_UIDS = [
+  "uOxJDkw0oFW8wIP309idnyWVICb2",
+  "kcU42omCWtSqwlg9u8nt0fa5Zdo1"
+];
 const PAGE = 200;                  // messages loaded at first
 const STEP = 100;                  // extra messages per "Load older messages"
 /* ==================== */
@@ -193,7 +204,17 @@ const parseReply = r => r && typeof r === "object" ? { id: String(r.id || ""), f
 const REACTIONS = [["\u2764\uFE0F","Love"],["\uD83D\uDE06","Haha"],["\uD83D\uDE2E","Wow"],["\uD83D\uDE22","Sad"],["\uD83D\uDE20","Angry"],["\uD83D\uDC4D","Like"]];
 const REACT_ICON = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9.5h.01M15 9.5h.01"/></svg>';
 const rLabel = e => (REACTIONS.find(x => x[0] === e) || [])[1] || "";
-const parseReactions = r => { const o = {}; if (r && typeof r === "object") for (const k in r) if (USERS[k] && REACTIONS.some(x => x[0] === r[k])) o[k] = r[k]; return o; };
+const parseReactions = r => {
+  const o = {};
+  if (r && typeof r === "object") {
+    for (const k in r) {
+      if (ALLOWED_UIDS.includes(k) && REACTIONS.some(x => x[0] === r[k])) {
+        o[k] = r[k];
+      }
+    }
+  }
+  return o;
+};
 const GENERIC = '<svg viewBox="0 0 40 40"><circle cx="20" cy="15" r="7" fill="currentColor"/><path d="M6 36c1-8 7-12 14-12s13 4 14 12z" fill="currentColor"/></svg>';
 
 /* theme */
@@ -231,22 +252,31 @@ try { db = initializeFirestore(app, { localCache: persistentLocalCache({ tabMana
 catch(e){ db = getFirestore(app); }
 
 const avatar = (u, s) => {
-  const a = el("div", "avatar"); a.style.setProperty("--s", s + "px");
-  const p = USERS[u] && USERS[u].photo;
-  if (p) { const i = new Image(); i.src = p; i.alt = ""; a.append(i); } else a.innerHTML = GENERIC;
+  const a = el("div", "avatar");
+  a.style.setProperty("--s", s + "px");
+  a.innerHTML = GENERIC;
   return a;
 };
 
 /* login */
 $("loginForm").onsubmit = async e => {
   e.preventDefault();
-  const user = $("u").value.trim().toLowerCase(), err = $("err");
-  err.textContent = "";
-  if (!USERS[user]) { err.textContent = "Access is limited to two accounts."; return; }
-  $("goBtn").disabled = true;
-  try { await signInWithEmailAndPassword(auth, user + DOMAIN, $("p").value); $("p").value = ""; }
-  catch(e2){ err.textContent = "Incorrect username or password."; }
+  const email = $("u").value.trim().toLowerCase();
+const err = $("err");
+
+err.textContent = "";
+$("goBtn").disabled = true;
+
+try {
+  await signInWithEmailAndPassword(auth, email, $("p").value);
+  $("p").value = "";
+}
+catch(e2) {
+  err.textContent = "Incorrect email address or password.";
+}
+finally {
   $("goBtn").disabled = false;
+}
 };
 
 /* logout: also wipe the offline message cache so nothing is left on a shared device */
@@ -332,7 +362,7 @@ function render(mode){
     const col = el("div", "col");
     const bub = el("div", "b");
     if (m.reply) {
-      const qn = m.reply.from === me ? "You" : ((USERS[m.reply.from] || {}).name || "");
+      const qn = m.reply.from === me ? "You" : "Other participant";
       const q = el("div", "quote");
       q.dataset.reply = m.reply.id;
       q.append(el("b", "", qn), el("span", "", m.reply.text));
@@ -417,7 +447,7 @@ function announce(prev, cur){
   if (!me || !prev.length) return;
   const known = new Map(prev.map(m => [m.id, m]));
   const lastMs = prev[prev.length - 1].ms, say = [];
-  const who = (USERS[peer] || {}).name || "";
+  const who = "Other participant";
   cur.forEach(m => {
     const old = known.get(m.id);
     if (!old) { if (m.from !== me && m.ms >= lastMs) say.push(who + ": " + m.text); return; }
@@ -439,7 +469,7 @@ function start(){
   peerReadAt = 0; marked = 0; limitN = PAGE; older = null;
   clearReply(); closeMenu();
   try{ seenAt = +localStorage.getItem(seenKey()) || 0; }catch(e){ seenAt = 0; }
-  $("peerName").textContent = USERS[peer].name;
+  $("peerName").textContent = "Other participant";
   $("peerAv").replaceChildren(avatar(peer, 38));
   setStat();
   listen();
@@ -465,9 +495,9 @@ document.addEventListener("visibilitychange", () => {
 onAuthStateChanged(auth, user => {
   if (unsub) { unsub(); unsub = null; }
   if (unsubRead) { unsubRead(); unsubRead = null; }
-  const name = user && user.email && user.email.endsWith(DOMAIN) ? user.email.slice(0, -DOMAIN.length) : null;
-  if (user && USERS[name]) {
-    me = name; peer = Object.keys(USERS).find(k => k !== me);
+  if (user && ALLOWED_UIDS.includes(user.uid)) {
+  me = user.uid;
+  peer = ALLOWED_UIDS.find(uid => uid !== me);
     $("login").hidden = true; $("chat").hidden = false;
     start();
   } else {
@@ -502,7 +532,7 @@ $("reacts").onclick = e => {
 
 function setReply(m){
   const was = nearBottom();
-  const name = m.from === me ? "yourself" : ((USERS[m.from] || {}).name || "");
+  const name = m.from === me ? "yourself" : "Other participant";
   replyTo = { id: m.id, from: m.from, text: String(m.text || "").slice(0, 120) };
   $("rbName").textContent = "Replying to " + name;
   $("rbText").textContent = String(m.text || "");
