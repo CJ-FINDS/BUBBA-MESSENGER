@@ -59,13 +59,39 @@ button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
 header{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--surface);border-bottom:1px solid var(--line)}
 .who{flex:1;min-width:0}
 /* minimalist typing indicator */
+/* Messenger-style typing indicator */
 #typing{
   display:flex;
   align-items:center;
-  gap:4px;
-  height:12px;
-  margin-top:3px;
+  gap:8px;
+  padding:6px 12px 10px;
+  flex:none;
 }
+#typing[hidden]{display:none}
+
+.typing-bubble{
+  display:flex;
+  align-items:center;
+  padding:12px 14px;
+  border-radius:18px;
+  background:var(--theirs);
+  min-height:36px;
+}
+
+#typingDots{
+  display:flex;
+  align-items:center;
+  gap:4px;
+}
+#typingDots span{
+  width:5px;
+  height:5px;
+  border-radius:50%;
+  background:var(--accent);
+  animation:typingBounce 1s infinite ease-in-out;
+}
+#typingDots span:nth-child(2){animation-delay:.15s}
+#typingDots span:nth-child(3){animation-delay:.3s}
 #typing[hidden]{display:none}
 #typing span{
   width:5px;
@@ -199,11 +225,6 @@ form#send{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + 
     <div class="who">
       <b id="peerName"></b>
       <small id="stat"></small>
-      <div id="typing" hidden>
-        <span></span>
-        <span></span>
-        <span></span>
-      </div>
     </div>
     <button class="ib" id="logout" aria-label="Log out"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></button>
     <button class="ib" id="theme" aria-label="Toggle dark mode">
@@ -213,6 +234,16 @@ form#send{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + 
   </header>
   <div id="wrap">
     <div id="msgs" aria-label="Messages"></div>
+    <div id="typing" hidden>
+  <div id="typingAv"></div>
+  <div class="typing-bubble">
+    <div id="typingDots">
+      <span></span>
+      <span></span>
+      <span></span>
+    </div>
+  </div>
+</div>
     <div id="live" class="sr" aria-live="polite" aria-atomic="true"></div>
     <button id="pill" hidden>New message</button>
   </div>
@@ -580,6 +611,7 @@ function start(){
   try{ seenAt = +localStorage.getItem(seenKey()) || 0; }catch(e){ seenAt = 0; }
   $("peerName").textContent = "Bubba Patotiee";
   $("peerAv").replaceChildren(avatar(peer, 38));
+  $("typingAv").replaceChildren(avatar(peer, 28));
   setStat();
   listen();
 
