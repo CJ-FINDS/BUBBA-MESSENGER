@@ -412,10 +412,17 @@ let db;
 try { db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
 catch(e){ db = getFirestore(app); }
 
+/* photo from avatars/<uid>.jpg; the silhouette stays if the photo is missing */
 const avatar = (u, s) => {
   const a = el("div", "avatar");
   a.style.setProperty("--s", s + "px");
   a.innerHTML = GENERIC;
+  if (u) {
+    const img = new Image();
+    img.alt = "";
+    img.onload = () => a.replaceChildren(img);
+    img.src = "avatars/" + encodeURIComponent(u) + ".jpg";
+  }
   return a;
 };
 
