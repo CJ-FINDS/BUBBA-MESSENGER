@@ -40,6 +40,7 @@
 *{margin:0;padding:0;box-sizing:border-box}
 html,body{height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;font-size:15px;-webkit-text-size-adjust:100%}
 body{overflow:hidden;overscroll-behavior:none}
+html.theme-fade,html.theme-fade body{transition:background-color .25s ease,color .25s ease}
 [hidden]{display:none!important}
 button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
 .view{height:var(--h);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
@@ -48,9 +49,10 @@ button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
 #login{align-items:center;justify-content:center;padding:24px}
 .login-box{width:100%;max-width:340px;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:28px 24px;box-shadow:0 12px 36px rgba(36,59,83,.12)}
 .login-box h1{font-size:22px;font-weight:600;color:var(--accent);margin-bottom:20px;text-align:center}
-.login-box input{width:100%;padding:13px 14px;margin-bottom:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);font:inherit;outline:none}
+.login-box input{width:100%;padding:13px 14px;margin-bottom:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);font:inherit;outline:none;transition:border-color .18s ease}
 .login-box input:focus{border-color:var(--mine)}
-.login-box .go{width:100%;padding:13px;border-radius:12px;background:var(--mine);color:#fff;font-weight:600}
+.login-box .go{width:100%;padding:13px;border-radius:12px;background:var(--mine);color:#fff;font-weight:600;transition:transform .18s cubic-bezier(.34,1.56,.64,1),opacity .2s}
+.login-box .go:active:not(:disabled){transform:scale(.97)}
 .login-box .go:disabled{opacity:.6}
 .err{color:#C0392B;font-size:13px;min-height:18px;margin-top:10px;text-align:center}
 [data-theme=dark] .err{color:#FF8A7A}
@@ -59,8 +61,10 @@ button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
 header{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--surface);border-bottom:1px solid var(--line)}
 .who{flex:1;min-width:0}
 .who b{display:block;font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.who small{display:block;font-size:12px;color:var(--muted);min-height:15px}
-.ib{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:var(--accent)}
+.who small{display:block;font-size:12px;color:var(--muted);min-height:15px;transition:opacity .25s ease}
+.who small.swap{opacity:0}
+.ib{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:var(--accent);transition:background-color .18s ease,color .18s ease,transform .18s}
+.ib:active{transform:scale(.9)}
 .ib:hover{background:var(--bg)}
 .ib svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .sun{display:none}[data-theme=dark] .sun{display:block}[data-theme=dark] .moon{display:none}
@@ -72,7 +76,9 @@ header{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var
   gap:8px;
   padding:6px 12px 10px;
   flex:none;
+  transition:opacity .18s ease,transform .18s ease;
 }
+#typing.anim-out{opacity:0;transform:translateY(6px)}
 .typing-bubble{
   display:flex;
   align-items:center;
@@ -80,6 +86,7 @@ header{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var
   border-radius:18px;
   background:var(--theirs);
   min-height:36px;
+  transition:background-color .6s ease;
 }
 #typingDots{
   display:flex;
@@ -101,10 +108,22 @@ header{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var
 }
 @media (prefers-reduced-motion:reduce){
   #typingDots span{animation:none;opacity:.8}
+  #typing{transition:none}
 }
 
 #peerAv{position:relative;display:block;line-height:0;flex:none}
-#peerAv.active::after{content:"";position:absolute;right:0;bottom:0;width:11px;height:11px;border-radius:50%;background:#31C48D;border:2px solid var(--surface)}
+#peerAv.active::after{
+  content:"";
+  position:absolute;right:0;bottom:0;width:11px;height:11px;border-radius:50%;
+  background:#31C48D;border:2px solid var(--surface);
+  animation:onlinePulse 2.4s ease-out infinite;
+}
+@keyframes onlinePulse{
+  0%{box-shadow:0 0 0 0 rgba(49,196,141,.55)}
+  70%{box-shadow:0 0 0 6px rgba(49,196,141,0)}
+  100%{box-shadow:0 0 0 0 rgba(49,196,141,0)}
+}
+@media (prefers-reduced-motion:reduce){ #peerAv.active::after{animation:none} }
 
 /* avatar */
 .avatar{width:var(--s,36px);height:var(--s,36px);border-radius:50%;background:var(--avatar);color:var(--avatar-fg);overflow:hidden;flex:none;display:grid;place-items:end center}
@@ -112,12 +131,20 @@ header{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var
 
 /* messages */
 #wrap{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
-#msgs{flex:1;overflow-y:auto;padding:12px 0 8px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
-.more{display:block;margin:2px auto 10px;padding:6px 14px;border-radius:16px;background:var(--surface);border:1px solid var(--line);color:var(--accent);font-size:13px}
-.day{text-align:center;color:var(--muted);font-size:12px;margin:16px 0 8px}
+#msgs{flex:1;overflow-y:auto;padding:12px 0 8px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;transition:mask-image .2s ease;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 12px,#000 calc(100% - 12px),transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 12px,#000 calc(100% - 12px),transparent 100%)}
+#msgs.at-top{-webkit-mask-image:linear-gradient(to bottom,#000 0,#000 calc(100% - 12px),transparent 100%);mask-image:linear-gradient(to bottom,#000 0,#000 calc(100% - 12px),transparent 100%)}
+#msgs.at-bottom{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 12px,#000 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 12px,#000 100%)}
+#msgs.at-top.at-bottom{-webkit-mask-image:none;mask-image:none}
+.more{display:block;margin:2px auto 10px;padding:6px 14px;border-radius:16px;background:var(--surface);border:1px solid var(--line);color:var(--accent);font-size:13px;transition:transform .18s cubic-bezier(.34,1.56,.64,1),background-color .18s}
+.more:active{transform:scale(.95)}
+.day{text-align:center;color:var(--muted);font-size:12px;margin:16px 0 8px;animation:dayIn .3s ease both}
+@keyframes dayIn{from{opacity:0;transform:scaleX(.85)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){ .day{animation:none} }
 .newdiv{display:flex;align-items:center;gap:10px;color:var(--accent);font-size:12px;margin:14px 14px 8px}
-.newdiv:before,.newdiv:after{content:"";flex:1;height:1px;background:var(--line)}
-.row{display:flex;align-items:flex-end;gap:8px;padding:0 12px;margin-top:2px}
+.newdiv:before,.newdiv:after{content:"";flex:1;height:1px;background:var(--line);transform-origin:center;animation:lineGrow .4s ease both}
+@keyframes lineGrow{from{transform:scaleX(0)}to{transform:none}}
+@media (prefers-reduced-motion:reduce){ .newdiv:before,.newdiv:after{animation:none} }
+.row{display:flex;align-items:flex-end;gap:8px;padding:0 12px;margin-top:2px;position:relative;transition:transform .18s cubic-bezier(.34,1.56,.64,1)}
 .row.sp{margin-top:10px}
 .row.mine{justify-content:flex-end}
 .col{
@@ -135,90 +162,101 @@ header{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var
   overflow-wrap:anywhere;
   word-break:normal;
   min-width:0;
+  touch-action:pan-y;
 }
 .mine .b{background:var(--mine);color:#fff}
 .theirs .b{background:var(--theirs);color:var(--text)}
 .mine.cp .b{border-top-right-radius:6px}.mine.cn .b{border-bottom-right-radius:6px}
 .theirs.cp .b{border-top-left-radius:6px}.theirs.cn .b{border-bottom-left-radius:6px}
-.pending .b{opacity:1}
+.pending .b{opacity:.85}
 .t{
   font-size:11px;
   color:var(--muted);
   margin:3px 4px;
 }
+.t.status{overflow:hidden;max-height:0;opacity:0;transition:max-height .22s ease,opacity .18s ease,margin .18s ease}
+.t.status.open{max-height:24px;opacity:1}
 .ph{width:28px;flex:none}
-.quote{display:block;margin-bottom:6px;padding:5px 9px;border-radius:8px;border-left:3px solid;cursor:pointer;white-space:normal;font-size:13px;line-height:1.3}
+.quote{display:block;margin-bottom:6px;padding:5px 9px;border-radius:8px;border-left:3px solid;cursor:pointer;white-space:normal;font-size:13px;line-height:1.3;transition:transform .15s ease}
+.quote:active{transform:scale(.98)}
 .mine .quote{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.75)}
 .theirs .quote{background:rgba(101,188,232,.15);border-color:var(--accent)}
 .quote b{display:block;font-size:12px;font-weight:600;margin-bottom:1px}
 .quote span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;opacity:.85}
-.rbtn{display:none;place-items:center;width:30px;height:30px;border-radius:50%;color:var(--muted);align-self:center;flex:none}
+.rbtn{display:none;place-items:center;width:30px;height:30px;border-radius:50%;color:var(--muted);align-self:center;flex:none;transition:background-color .18s,color .18s,transform .18s}
 .rbtn:hover{background:var(--surface);color:var(--accent)}
+.rbtn:active{transform:scale(.88)}
 .rbtn svg,#menu svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 @media (hover:hover){.row:hover .rbtn{display:grid}}
 @media (hover:none){.b{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.rx{display:flex;gap:4px;margin:-7px 8px 2px;position:relative;z-index:1}
-.rx button{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:1px 7px;font-size:13px;line-height:1.5;color:var(--text)}
+.rx{display:flex;gap:4px;margin:-7px 8px 2px;position:relative;z-index:1;flex-wrap:wrap}
+.rx button{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:1px 7px;font-size:13px;line-height:1.5;color:var(--text);transition:transform .18s cubic-bezier(.34,1.56,.64,1),border-color .18s,opacity .18s}
 .rx button.on{border-color:var(--accent)}
-
-/* Heart reaction pop animation */
-.rx button.heart-pop{
-  animation:heartPop .38s cubic-bezier(.34,1.56,.64,1) both;
-}
+.rx button.enter{animation:chipIn .24s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes chipIn{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+.rx button.exit{animation:chipOut .2s ease both}
+@keyframes chipOut{to{transform:scale(.6);opacity:0}}
+.rx button.heart-pop{animation:heartPop .38s cubic-bezier(.34,1.56,.64,1) both}
 @keyframes heartPop{
   0%{transform:scale(.5);opacity:.4}
   65%{transform:scale(1.3);opacity:1}
   100%{transform:scale(1);opacity:1}
 }
 @media (prefers-reduced-motion:reduce){
-  .rx button.heart-pop{animation:none}
+  .rx button.heart-pop,.rx button.enter,.rx button.exit{animation:none}
 }
 
 #menu #reacts{display:flex;gap:2px;padding:2px 2px 4px;margin-bottom:2px;border-bottom:1px solid var(--line)}
-#menu #reacts button{padding:4px 6px;border-radius:50%;font-size:24px;line-height:1}
+#menu #reacts button{padding:4px 6px;border-radius:50%;font-size:24px;line-height:1;transition:transform .14s cubic-bezier(.34,1.56,.64,1),background-color .18s}
+#menu #reacts button:hover{transform:translateY(-2px) scale(1.15)}
 #menu #reacts button.on{background:var(--bg)}
 .row.hl .b{animation:hl 1.4s ease-out}
 @keyframes hl{0%,55%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:0 0 0 3px transparent}}
 @media (prefers-reduced-motion:reduce){.row.hl .b{animation:none;box-shadow:0 0 0 3px var(--accent)}.row{transition:none}#msgs{scroll-behavior:auto}}
-#pill{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;background:var(--mine);color:#fff;border-radius:20px;padding:7px 16px;font-size:13px;box-shadow:0 4px 14px rgba(36,59,83,.3)}
-  
+#pill{position:absolute;left:50%;transform:translateX(-50%) translateY(0);bottom:12px;background:var(--mine);color:#fff;border-radius:20px;padding:7px 16px;font-size:13px;box-shadow:0 4px 14px rgba(36,59,83,.3);transition:transform .22s cubic-bezier(.34,1.56,.64,1),opacity .18s,box-shadow .18s;animation:pillPulse 2.4s ease-in-out infinite}
+#pill[hidden]{transform:translateX(-50%) translateY(10px);opacity:0;display:block;pointer-events:none;animation:none}
+@keyframes pillPulse{0%,100%{box-shadow:0 4px 14px rgba(36,59,83,.3)}50%{box-shadow:0 4px 18px rgba(47,134,191,.55)}}
+@media (prefers-reduced-motion:reduce){ #pill{animation:none;transition:none} }
+
+/* empty state */
+#empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--muted);text-align:center;pointer-events:none;padding:24px;animation:emptyIn .5s .15s ease both}
+#empty .em{font-size:38px;line-height:1;animation:wave 1.6s ease-in-out 1s 2}
+#empty p{font-size:14px}
+@keyframes emptyIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes wave{0%,60%,100%{transform:rotate(0)}20%{transform:rotate(14deg)}40%{transform:rotate(-8deg)}}
+@media (prefers-reduced-motion:reduce){ #empty,#empty .em{animation:none} }
+
 /* composer */
 form#send{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--line)}
-#in{flex:1;resize:none;min-height:40px;max-height:120px;overflow-y:auto;scrollbar-width:none;-ms-overflow-style:none;padding:10px 14px;border:1px solid var(--line);border-radius:20px;background:var(--bg);color:var(--text);font:inherit;line-height:1.35;outline:none}
+#in{flex:1;resize:none;min-height:40px;max-height:120px;overflow-y:auto;scrollbar-width:none;-ms-overflow-style:none;padding:10px 14px;border:1px solid var(--line);border-radius:20px;background:var(--bg);color:var(--text);font:inherit;line-height:1.35;outline:none;transition:border-color .18s ease,height .12s ease}
 #in::-webkit-scrollbar{display:none}
 #in:focus{border-color:var(--mine)}
-#sb{width:40px;height:40px;border-radius:50%;background:var(--mine);color:#fff;display:grid;place-items:center;flex:none}
+#sb{width:40px;height:40px;border-radius:50%;background:var(--mine);color:#fff;display:grid;place-items:center;flex:none;transition:transform .18s cubic-bezier(.34,1.56,.64,1),background-color .2s ease,opacity .2s ease}
 #sb:disabled{opacity:.4;cursor:default}
-
-/* Messenger-style send button animation */
-#sb{
-  transition:
-    transform .18s cubic-bezier(.34,1.56,.64,1),
-    background-color .2s ease,
-    opacity .2s ease;
-}
 #sb:active:not(:disabled){transform:scale(.82)}
-#sb svg{transition:transform .2s ease}
+#sb svg{transition:transform .2s ease;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 #sb:active:not(:disabled) svg{transform:translate(2px,-2px)}
-@media (prefers-reduced-motion:reduce){
-  #sb, #sb svg{transition:none}
-}
-#sb svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+@media (prefers-reduced-motion:reduce){ #sb, #sb svg, #in{transition:none} }
 
 /* reply preview above the composer */
-#replybar{display:flex;align-items:center;gap:8px;padding:8px 12px 0;background:var(--surface);border-top:1px solid var(--line)}
+#replybar{display:flex;align-items:center;gap:8px;padding:8px 12px 0;background:var(--surface);border-top:1px solid var(--line);animation:replyIn .22s cubic-bezier(.2,.8,.2,1) both}
+#replybar[hidden]{animation:none}
+@keyframes replyIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 #replybar:not([hidden]) + form#send{border-top:0}
 #replybar .rq{flex:1;min-width:0;border-left:3px solid var(--mine);background:var(--bg);border-radius:6px;padding:6px 10px}
 #replybar .rq b{display:block;font-size:12px;font-weight:600;color:var(--accent)}
 #replybar .rq span{display:block;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #replybar .ib{width:32px;height:32px;flex:none}
+@media (prefers-reduced-motion:reduce){ #replybar{animation:none} }
 
 /* long-press menu (phones) */
 #menuBack{position:fixed;inset:0;z-index:40;background:rgba(16,35,51,.28);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);animation:fadeIn .18s ease both}
 #menu{position:fixed;z-index:50;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 32px rgba(16,35,51,.3);padding:4px;transform-origin:var(--ox,50%) var(--oy,100%);animation:menuIn .22s cubic-bezier(.2,.9,.3,1.25) both}
+#menu.closing{animation:menuOut .14s ease both}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 @keyframes menuIn{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:scale(1)}}
+@keyframes menuOut{to{opacity:0;transform:scale(.85)}}
 #menu #reacts button{animation:emojiIn .3s cubic-bezier(.34,1.56,.64,1) backwards;transition:transform .12s ease}
 #menu #reacts button:nth-child(1){animation-delay:.04s}
 #menu #reacts button:nth-child(2){animation-delay:.08s}
@@ -228,32 +266,22 @@ form#send{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + 
 #menu #reacts button:nth-child(6){animation-delay:.24s}
 #menu #reacts button:active{transform:scale(1.35)}
 @keyframes emojiIn{from{opacity:0;transform:translateY(8px) scale(.4)}to{opacity:1;transform:none}}
-.t.status-in{animation:statusIn .24s ease both}
-@keyframes statusIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.t.status-in{animation:none}}
 .row.lifted{z-index:45}
 .row.lifted .b{transform:scale(1.04);box-shadow:0 10px 28px rgba(16,35,51,.35);transition:transform .18s cubic-bezier(.2,.9,.3,1.25),box-shadow .18s}
-@media (prefers-reduced-motion:reduce){#menuBack,#menu,#menu #reacts button{animation:none}.row.lifted .b{transform:none;transition:none}}
-#menu button{display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:10px;font-size:15px;color:var(--text)}
+@media (prefers-reduced-motion:reduce){#menuBack,#menu,#menu.closing,#menu #reacts button{animation:none}.row.lifted .b{transform:none;transition:none}}
+#menu button{display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:10px;font-size:15px;color:var(--text);transition:background-color .15s}
 #menu button:active{background:var(--bg)}
 
 /* swipe to reply */
 #msgs{overflow-x:hidden}
-.b{touch-action:pan-y}
-
-.row{
-  position:relative;
-  transition:transform .18s ease;
-}
-.row.message-enter{
-  animation:messageEnter .28s cubic-bezier(.2,.8,.2,1) both;
-}
-@keyframes messageEnter{
-  from{opacity:0;transform:translateY(12px)}
-  to{opacity:1;transform:none}
-}
+.row.message-enter{animation:messageEnter .3s cubic-bezier(.2,.8,.2,1) both}
+@keyframes messageEnter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.mine.message-enter{animation-name:messageEnterMine}
+@keyframes messageEnterMine{from{opacity:0;transform:translateX(10px)}to{opacity:1;transform:none}}
+.theirs.message-enter:not(.cp){animation-name:messageEnterTheirs}
+@keyframes messageEnterTheirs{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){
-  .row.message-enter{animation:none}
+  .row.message-enter,.mine.message-enter,.theirs.message-enter{animation:none}
 }
 
 /* send: text floats out of the textbox */
@@ -269,10 +297,29 @@ form#send{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + 
   0%{opacity:1;transform:translateY(0)}
   100%{opacity:0;transform:translateY(-80px)}
 }
-@media (prefers-reduced-motion:reduce){.fly{display:none}}                                                                                                          
+@media (prefers-reduced-motion:reduce){.fly{display:none}}
+
+/* reaction emoji flight */
+.rfly{
+  position:fixed;z-index:61;pointer-events:none;
+  font-size:22px;line-height:1;
+  animation:rfly .5s cubic-bezier(.2,.8,.2,1) forwards;
+}
+@keyframes rfly{
+  0%{opacity:1;transform:translate(0,0) scale(.6)}
+  60%{opacity:1;transform:translate(var(--dx),var(--dy)) scale(1.15)}
+  100%{opacity:0;transform:translate(var(--dx),calc(var(--dy) + 8px)) scale(1)}
+}
+@media (prefers-reduced-motion:reduce){ .rfly{display:none} }
+
+/* copy toast */
+#toast{position:fixed;left:50%;bottom:88px;transform:translateX(-50%) translateY(6px);background:var(--surface);border:1px solid var(--line);color:var(--text);padding:8px 16px;border-radius:20px;font-size:13px;box-shadow:0 6px 20px rgba(16,35,51,.2);opacity:0;pointer-events:none;transition:opacity .18s ease,transform .22s cubic-bezier(.34,1.56,.64,1);z-index:70}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+@media (prefers-reduced-motion:reduce){ #toast{transition:opacity .18s} }
 
 .row.sw{transition:none;transform:translateX(var(--sw,0px))}
-.row.sw::before{content:"\21A9";position:absolute;left:-34px;top:50%;transform:translateY(-50%);font-size:22px;line-height:1;color:var(--accent);opacity:var(--op,0)}
+.row.sw::before{content:"\21A9";position:absolute;left:-34px;top:50%;transform:translateY(-50%) scale(var(--sc,1));font-size:22px;line-height:1;color:var(--accent);opacity:var(--op,0);transition:color .15s}
+.row.sw.armed::before{color:var(--mine)}
 </style>
 </head>
 <body>
@@ -302,6 +349,10 @@ form#send{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + 
   </header>
   <div id="wrap">
     <div id="msgs" aria-label="Messages"></div>
+    <div id="empty" hidden>
+      <div class="em">👋</div>
+      <p>Say hi to Bubba</p>
+    </div>
     <div id="typing" hidden>
       <div id="typingAv"></div>
       <div class="typing-bubble">
@@ -330,6 +381,7 @@ form#send{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + 
     <button type="button" id="menuCopy"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>Copy</button>
   </div>
 </div>
+<div id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
@@ -352,8 +404,8 @@ const ALLOWED_UIDS = [
   "uOxJDkw0oFW8wIP309idnyWVICb2",
   "kcU42omCWtSqwlg9u8nt0fa5Zdo1"
 ];
-const PAGE = 200;                  // messages loaded at first
-const STEP = 100;                  // extra messages per "Load older messages"
+const PAGE = 200;
+const STEP = 100;
 /* ==================== */
 
 const $ = id => document.getElementById(id);
@@ -376,14 +428,33 @@ const parseReactions = r => {
 };
 const GENERIC = '<svg viewBox="0 0 40 40"><circle cx="20" cy="15" r="7" fill="currentColor"/><path d="M6 36c1-8 7-12 14-12s13 4 14 12z" fill="currentColor"/></svg>';
 
-/* theme */
-function setTheme(t){
+/* theme (with radial reveal view transition) */
+function applyTheme(t){
   document.documentElement.dataset.theme = t;
   $("themeColor").content = t === "dark" ? "#102333" : "#EFF8FF";
   try{ localStorage.setItem("theme", t); }catch(e){}
 }
+function setTheme(t, origin){
+  if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    document.documentElement.classList.add("theme-fade");
+    applyTheme(t);
+    setTimeout(() => document.documentElement.classList.remove("theme-fade"), 300);
+    return;
+  }
+  const btn = origin || $("theme");
+  const r = btn.getBoundingClientRect();
+  const x = r.left + r.width / 2, y = r.top + r.height / 2;
+  const end = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  const vt = document.startViewTransition(() => applyTheme(t));
+  vt.ready.then(() => {
+    document.documentElement.animate(
+      { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${end}px at ${x}px ${y}px)`] },
+      { duration: 380, easing: "cubic-bezier(.2,.8,.2,1)", pseudoElement: "::view-transition-new(root)" }
+    );
+  }).catch(() => {});
+}
 let savedTheme = "light"; try{ savedTheme = localStorage.getItem("theme") || "light"; }catch(e){}
-setTheme(savedTheme);
+applyTheme(savedTheme);
 $("theme").onclick = () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
 
 /* keep layout above the keyboard (iPhone) */
@@ -391,28 +462,24 @@ function fit(){
   document.documentElement.style.setProperty("--h", (window.visualViewport ? visualViewport.height : innerHeight) + "px");
   window.scrollTo(0, 0);
 }
-/* check "was at the bottom" BEFORE the box shrinks, so opening the keyboard keeps the newest message in view */
 const refit = () => { const was = nearBottom(); fit(); if (was) toBottom(); };
 if (window.visualViewport) visualViewport.addEventListener("resize", refit);
 addEventListener("resize", refit); fit();
 
-/* service worker (installable app + offline shell) */
+/* service worker */
 if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 
 /* firebase */
 const app = initializeApp(firebaseConfig);
-
 initializeAppCheck(app, {
   provider: new ReCaptchaEnterpriseProvider("6LeLIUQuAAAAAGtMYWdk7bTuDApWhq9tY-g_oKEl"),
   isTokenAutoRefreshEnabled: true
 });
-
 const auth = getAuth(app);
 let db;
 try { db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
 catch(e){ db = getFirestore(app); }
 
-/* photo from avatars/<uid>.jpg; the silhouette stays if the photo is missing */
 const avatar = (u, s) => {
   const a = el("div", "avatar");
   a.style.setProperty("--s", s + "px");
@@ -426,25 +493,26 @@ const avatar = (u, s) => {
   return a;
 };
 
+/* toast */
+let toastTimer = 0;
+function toast(txt){
+  const t = $("toast");
+  t.textContent = txt;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 1600);
+}
+
 /* login */
 $("loginForm").onsubmit = async e => {
   e.preventDefault();
   const email = $("u").value.trim().toLowerCase();
   const err = $("err");
-
   err.textContent = "";
   $("goBtn").disabled = true;
-
-  try {
-    await signInWithEmailAndPassword(auth, email, $("p").value);
-    $("p").value = "";
-  }
-  catch(e2) {
-    err.textContent = "Incorrect email address or password.";
-  }
-  finally {
-    $("goBtn").disabled = false;
-  }
+  try { await signInWithEmailAndPassword(auth, email, $("p").value); $("p").value = ""; }
+  catch(e2) { err.textContent = "Incorrect email address or password."; }
+  finally { $("goBtn").disabled = false; }
 };
 
 /* logout */
@@ -456,9 +524,7 @@ $("logout").onclick = async () => {
     }
     await signOut(auth);
     location.reload();
-  } catch(e) {
-    flash("Unable to log out. Please try again.");
-  }
+  } catch(e) { flash("Unable to log out. Please try again."); }
 };
 
 /* chat state */
@@ -466,20 +532,26 @@ let me = null, peer = null, unsub = null, unsubRead = null, unsubTyping = null, 
 let peerReadAt = 0, marked = 0;
 let openStatusId = null;
 let statusTimer = 0, suppressClickUntil = 0;
-let peerTypingTimer = 0;
+let peerTypingTimer = 0, peerTypingHideTimer = 0;
 let presenceTimer = 0, presenceBeat = 0, presenceTick = 0, unsubPresence = null, peerPresence = { online: false, ms: 0 }, presenceText = "";
 let hasInitialSnapshot = false;
 const animateIds = new Set();
 const animateReactIds = new Map();
-let replyTo = null, menuId = null;   // reply being written / message the long-press menu is open on
-let limitN = PAGE, older = null;   // older = scroll position saved while loading more history
+const prevReactionCounts = new Map(); // per message id -> Map(emoji -> count)
+let replyTo = null, menuId = null;
+let limitN = PAGE, older = null;
 const box = $("msgs"), ta = $("in"), sb = $("sb"), pill = $("pill");
 const nearBottom = () => box.scrollHeight - box.scrollTop - box.clientHeight < 120;
 const toBottom = () => { box.scrollTop = box.scrollHeight; pill.hidden = true; };
-box.addEventListener("scroll", () => { if (nearBottom()) pill.hidden = true; });
+box.addEventListener("scroll", () => {
+  if (nearBottom()) pill.hidden = true;
+  const atTop = box.scrollTop <= 1;
+  const atBot = nearBottom();
+  box.classList.toggle("at-top", atTop);
+  box.classList.toggle("at-bottom", atBot);
+});
 pill.onclick = toBottom;
 
-/* Active now / minutes ago / Offline hours ago */
 function updatePresence(){
   const p = peerPresence;
   let t = "";
@@ -513,23 +585,37 @@ document.addEventListener("visibilitychange", () => { if (me) pushPresence(docum
 addEventListener("pagehide", () => pushPresence(false));
 addEventListener("online", () => { if (document.visibilityState === "visible") pushPresence(true); });
 
+let lastStat = "";
 function setStat(txt){
-  $("stat").textContent = !navigator.onLine ? "Waiting for connection" : (txt || presenceText || "");
+  const next = !navigator.onLine ? "Waiting for connection" : (txt || presenceText || "");
+  const node = $("stat");
+  if (next === lastStat) return;
+  lastStat = next;
+  node.classList.add("swap");
+  setTimeout(() => { node.textContent = next; node.classList.remove("swap"); }, 180);
 }
 addEventListener("online", () => setStat()); addEventListener("offline", () => setStat());
 function flash(txt){ setStat(txt); clearTimeout(flashTimer); flashTimer = setTimeout(() => setStat(), 4000); }
 
-/* show or hide the other person's typing bubble without covering the newest message */
 function setPeerTyping(on){
   const typingEl = $("typing");
-  if (typingEl.hidden === !on) return;
-  const was = nearBottom();
-  typingEl.hidden = !on;
-  if (on && was) toBottom();
+  if (on && typingEl.hidden) {
+    const was = nearBottom();
+    clearTimeout(peerTypingHideTimer);
+    typingEl.classList.remove("anim-out");
+    typingEl.hidden = false;
+    if (was) toBottom();
+  } else if (!on && !typingEl.hidden) {
+    clearTimeout(peerTypingHideTimer);
+    typingEl.classList.add("anim-out");
+    peerTypingHideTimer = setTimeout(() => {
+      typingEl.hidden = true;
+      typingEl.classList.remove("anim-out");
+    }, 180);
+  }
 }
 
 const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
-/* date style for anything older than a week: "MDY" = 12/25/2026, "DMY" = 25/12/2026 */
 const DATE_ORDER = "MDY";
 const WEEKDAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
 function fmtDate(d){
@@ -541,7 +627,6 @@ function dayDiff(ms){
   const b = new Date(ms); b.setHours(0, 0, 0, 0);
   return Math.round((a - b) / 86400000);
 }
-/* Today, Yesterday, weekday name within the past week, then the full date */
 function dayLabel(ms){
   const n = dayDiff(ms);
   if (n <= 0) return "Today";
@@ -549,11 +634,7 @@ function dayLabel(ms){
   if (n < 7) return WEEKDAYS[new Date(ms).getDay()];
   return fmtDate(new Date(ms));
 }
-const clock = ms => new Date(ms).toLocaleTimeString("en-US", {
-  hour: "numeric",
-  minute: "2-digit",
-  hour12: true
-});
+const clock = ms => new Date(ms).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
 function seenLabel(ms) {
   const time = clock(ms);
   return dayDiff(ms) < 7 ? "Seen " + dayLabel(ms) + " " + time : "Seen " + dayLabel(ms) + ", " + time;
@@ -561,26 +642,25 @@ function seenLabel(ms) {
 
 const seenKey = () => "seen_" + me;
 
-/* tell the other person you have read their latest message */
 function markRead(){
   if (!me || document.visibilityState !== "visible") return;
   let lastIn = null;
   for (let k = msgs.length - 1; k >= 0; k--) {
     if (msgs[k].from !== me && !msgs[k].pending) { lastIn = msgs[k]; break; }
   }
-  if (!lastIn || lastIn.ms <= marked) return;   // nothing new to report
+  if (!lastIn || lastIn.ms <= marked) return;
   marked = lastIn.ms;
-  setDoc(doc(db, "reads", me), { lastReadAt: serverTimestamp() }, { merge: true })
-    .catch(() => { marked = 0; });
+  setDoc(doc(db, "reads", me), { lastReadAt: serverTimestamp() }, { merge: true }).catch(() => { marked = 0; });
 }
 
-/* mode: undefined = normal, "quiet" = redraw only (no scrolling), object = restore scroll after loading older */
 function render(mode){
   const quiet = mode === "quiet";
   const restore = mode && typeof mode === "object" ? mode : null;
   const wasNear = nearBottom();
   box.textContent = "";
   let divEl = null;
+
+  $("empty").hidden = msgs.length > 0;
 
   if (msgs.length >= limitN) {
     const more = el("button", "more", "Load older messages");
@@ -628,27 +708,22 @@ function render(mode){
       const status = el("div", "t status");
       status.dataset.for = m.id;
 
-      status.textContent = peerReadAt >= m.ms
-        ? seenLabel(peerReadAt)
-        : "Sent";
+      status.textContent = peerReadAt >= m.ms ? seenLabel(peerReadAt) : "Sent";
 
-      status.hidden = openStatusId !== m.id;
+      const open = openStatusId === m.id;
+      status.classList.toggle("open", open);
 
       bub.addEventListener("click", e => {
         if (e.target.closest(".quote")) return;
-        /* a double-tap/double-click is a heart, not a status toggle */
         if (e.detail > 1 || Date.now() < suppressClickUntil) { clearTimeout(statusTimer); return; }
         clearTimeout(statusTimer);
         statusTimer = setTimeout(() => {
           const was = nearBottom();
           openStatusId = openStatusId === m.id ? null : m.id;
-          /* toggle in place (no redraw) so the line slides in under the message */
           box.querySelectorAll(".t.status").forEach(x => {
             const show = x.dataset.for === openStatusId;
-            if (show && x.hidden) { x.hidden = false; x.classList.remove("status-in"); void x.offsetWidth; x.classList.add("status-in"); }
-            else if (!show) x.hidden = true;
+            x.classList.toggle("open", show);
           });
-          /* slide the messages up so the line stays visible above the text box */
           if (openStatusId && was) {
             const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
             box.scrollTo({ top: box.scrollHeight, behavior: calm ? "auto" : "smooth" });
@@ -659,12 +734,13 @@ function render(mode){
       col.append(status);
     }
     if (m.pending) {
-      col.append(el("div", "t", "Sending..."));
+      col.append(el("div", "t", "Sending…"));
     }
     const counts = new Map();
     Object.keys(m.reactions).forEach(u => counts.set(m.reactions[u], (counts.get(m.reactions[u]) || 0) + 1));
     if (counts.size) {
       const rx = el("div", "rx");
+      const prevCounts = prevReactionCounts.get(m.id) || new Map();
       REACTIONS.forEach(([e, name]) => {
         const n = counts.get(e); if (!n) return;
         const c = el("button", m.reactions[me] === e ? "on" : "", n > 1 ? e + " " + n : e);
@@ -673,6 +749,9 @@ function render(mode){
           c.classList.add("heart-pop");
           pops.delete(e);
           if (!pops.size) animateReactIds.delete(m.id);
+        } else {
+          const before = prevCounts.get(e) || 0;
+          if (before === 0 && hasInitialSnapshot) c.classList.add("enter");
         }
         c.type = "button"; c.dataset.emoji = e;
         c.setAttribute("aria-label", name + " reaction" + (n > 1 ? " x" + n : "") + (m.reactions[me] === e ? ", yours. Tap to remove" : ""));
@@ -680,6 +759,7 @@ function render(mode){
       });
       col.append(rx);
     }
+    prevReactionCounts.set(m.id, counts);
     const rbtn = el("button", "rbtn");
     rbtn.type = "button"; rbtn.setAttribute("aria-label", "Reply"); rbtn.innerHTML = REPLY_ICON;
     const xbtn = el("button", "rbtn reactb");
@@ -706,9 +786,11 @@ function render(mode){
     if (last && document.visibilityState === "visible") { try{ localStorage.setItem(seenKey(), String(last.ms)); }catch(e){} }
     markRead();
   }
+  // refresh mask classes
+  box.classList.toggle("at-top", box.scrollTop <= 1);
+  box.classList.toggle("at-bottom", nearBottom());
 }
 
-/* shrink each multi-line bubble to its longest line so there is no empty space on the right */
 function tighten(){
   const bubs = [...box.querySelectorAll(".b")];
   bubs.forEach(b => { b.style.width = ""; });
@@ -719,7 +801,7 @@ function tighten(){
     const rg = document.createRange();
     rg.selectNodeContents(t);
     const rects = rg.getClientRects();
-    if (rects.length < 2) return;   // single line already fits snugly
+    if (rects.length < 2) return;
     const cs = getComputedStyle(b), br = b.getBoundingClientRect();
     let right = 0;
     for (const q of rects) right = Math.max(right, q.right);
@@ -729,7 +811,6 @@ function tighten(){
 }
 addEventListener("resize", tighten);
 
-/* messages listener (re-created with a bigger limit when loading older history) */
 function listen(){
   if (unsub) { unsub(); unsub = null; }
   const q = query(collection(db, "messages"), orderBy("createdAt", "desc"), limit(limitN));
@@ -737,21 +818,18 @@ function listen(){
     const prev = msgs;
     msgs = snap.docs.map(d => {
       const x = d.data({ serverTimestamps: "estimate" });
-      const sent = d.data().createdAt != null;   // false only while a brand-new message is still being sent
+      const sent = d.data().createdAt != null;
       return { id: d.id, reply: parseReply(x.replyTo), reactions: parseReactions(x.reactions), from: x.from, text: x.text, ms: x.createdAt ? x.createdAt.toMillis() : Date.now(), pending: d.metadata.hasPendingWrites && !sent };
     }).reverse();
 
     if (hasInitialSnapshot && !older) {
       const previousMessages = new Map(prev.map(m => [m.id, m]));
-
       msgs.forEach(m => {
         const old = previousMessages.get(m.id);
-
         if (!old) {
           animateIds.add(m.id);
           return;
         }
-
         Object.keys(m.reactions).forEach(uid => {
           const em = m.reactions[uid];
           if (em !== old.reactions[uid]) {
@@ -768,15 +846,14 @@ function listen(){
     let mode;
     if (older) {
       if (msgs.length > older.n || !snap.metadata.fromCache) { mode = older; older = null; }
-      else mode = "quiet";   // cache answered first; wait for the server
+      else mode = "quiet";
     } else if (positioned && prev.length === msgs.length && prev.every((p, i) => p.id === msgs[i].id)) {
-      mode = "quiet";   // same messages (a reaction or a delivery tick changed): redraw without moving the scroll
+      mode = "quiet";
     }
     render(mode);
   }, () => flash("Unable to load messages"));
 }
 
-/* tell screen readers only about what is new (the list itself is rebuilt on every change) */
 function announce(prev, cur){
   if (!me || !prev.length) return;
   const known = new Map(prev.map(m => [m.id, m]));
@@ -803,6 +880,7 @@ function start(){
   hasInitialSnapshot = false;
   animateIds.clear();
   animateReactIds.clear();
+  prevReactionCounts.clear();
   peerReadAt = 0; marked = 0; limitN = PAGE; older = null;
   clearReply(); closeMenu();
   try{ seenAt = +localStorage.getItem(seenKey()) || 0; }catch(e){ seenAt = 0; }
@@ -812,21 +890,17 @@ function start(){
   setStat();
   listen();
 
-  /* when the other person last read the chat */
   unsubRead = onSnapshot(doc(db, "reads", peer), snap => {
     const d = snap.exists() ? snap.data() : null;
     peerReadAt = d && d.lastReadAt ? d.lastReadAt.toMillis() : 0;
     render("quiet");
   }, () => {});
 
-  /* listen for the other person's typing status.
-     Every heartbeat triggers a snapshot, so a local timer hides the bubble if the heartbeats stop
-     (phone closed, connection lost). No device-clock comparison, so clock drift can't break it. */
   unsubTyping = onSnapshot(doc(db, "typing", peer), snap => {
     const d = snap.exists() ? snap.data() : null;
     clearTimeout(peerTypingTimer);
     const ms = d && d.updatedAt ? d.updatedAt.toMillis() : 0;
-    const stale = ms && Date.now() - ms > 60000;   // ignore an old leftover "typing" doc
+    const stale = ms && Date.now() - ms > 60000;
     if (d && d.typing === true && !stale) {
       setPeerTyping(true);
       peerTypingTimer = setTimeout(() => setPeerTyping(false), 5000);
@@ -838,7 +912,6 @@ function start(){
     setPeerTyping(false);
   });
 
-  /* Active now / last seen of the other person */
   peerPresence = { online: false, ms: 0 }; presenceText = "";
   $("peerAv").classList.remove("active");
   unsubPresence = onSnapshot(doc(db, "presence", peer), { includeMetadataChanges: true }, snap => {
@@ -847,27 +920,26 @@ function start(){
     const ms = d && d.lastActive ? d.lastActive.toMillis() : 0;
     const live = !!d && d.online === true && !snap.metadata.fromCache;
     peerPresence = { online: live, ms: ms || peerPresence.ms };
-    if (live) presenceTimer = setTimeout(() => { peerPresence.online = false; updatePresence(); }, 75000);   // heartbeats stopped
+    if (live) presenceTimer = setTimeout(() => { peerPresence.online = false; updatePresence(); }, 75000);
     updatePresence();
   }, () => {});
   startPresence();
 }
 
-/* returning to the app: only jump when there is something new, so reading history is not interrupted */
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible" || !me) return;
   try{ seenAt = +localStorage.getItem(seenKey()) || 0; }catch(e){}
   const unread = msgs.some(m => m.from !== me && !m.pending && m.ms > seenAt);
-  if (unread) { positioned = false; render(); }   // render() also calls markRead()
+  if (unread) { positioned = false; render(); }
   else markRead();
 });
 
-/* auth routing: signed in goes straight to the conversation */
 onAuthStateChanged(auth, user => {
   if (unsub) { unsub(); unsub = null; }
   if (unsubRead) { unsubRead(); unsubRead = null; }
   if (unsubTyping) { unsubTyping(); unsubTyping = null; }
   clearTimeout(peerTypingTimer);
+  clearTimeout(peerTypingHideTimer);
   if (unsubPresence) { unsubPresence(); unsubPresence = null; }
   stopPresence();
   peerPresence = { online: false, ms: 0 }; presenceText = "";
@@ -894,22 +966,40 @@ REACTIONS.forEach(([e, name]) => {
   $("reacts").append(b);
 });
 
-function react(id, emoji){
+/* flight of emoji from menu to bubble */
+function reactFlight(emoji, fromEl){
+  if (!fromEl || matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
+  const row = menuId && box.querySelector('.row[data-id="' + CSS.escape(menuId) + '"]');
+  if (!row) return null;
+  const target = row.querySelector(".b") || row;
+  const a = fromEl.getBoundingClientRect(), b = target.getBoundingClientRect();
+  const f = el("div", "rfly", emoji);
+  f.setAttribute("aria-hidden", "true");
+  f.style.left = (a.left + a.width / 2 - 11) + "px";
+  f.style.top = (a.top + a.height / 2 - 11) + "px";
+  f.style.setProperty("--dx", ((b.left + b.width / 2) - (a.left + a.width / 2)) + "px");
+  f.style.setProperty("--dy", ((b.top + b.height / 2) - (a.top + a.height / 2)) + "px");
+  document.body.append(f);
+  setTimeout(() => f.remove(), 700);
+  return f;
+}
+
+function react(id, emoji, sourceEl){
   const m = msgs.find(x => x.id === id);
   if (!m || m.pending || !me) return;
-
+  reactFlight(emoji, sourceEl);
   const adding = m.reactions[me] !== emoji;
   const val = adding ? emoji : deleteField();
-
   updateDoc(doc(db, "messages", id), new FieldPath("reactions", me), val).catch(() => flash("Reaction not saved"));
 }
 
 $("reacts").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
   const id = menuId;
-  closeMenu();
+  const src = b;
+  closeMenu(false);
   try{ if (navigator.vibrate) navigator.vibrate(8); }catch(_){}
-  if (id) react(id, b.dataset.emoji);
+  if (id) react(id, src.dataset.emoji, src);
 };
 
 function setReply(m){
@@ -940,11 +1030,17 @@ function jumpTo(id){
   setTimeout(() => row.classList.remove("hl"), 1500);
 }
 
-/* phone: long-press a bubble to get the Reply menu */
-function closeMenu(){
-  menu.hidden = true; menuId = null;
-  $("menuBack").hidden = true;
-  box.querySelectorAll(".row.lifted").forEach(r => r.classList.remove("lifted"));
+function closeMenu(animate){
+  if (menu.hidden) { menuId = null; $("menuBack").hidden = true; return; }
+  const finish = () => {
+    menu.hidden = true; menuId = null;
+    $("menuBack").hidden = true;
+    box.querySelectorAll(".row.lifted").forEach(r => r.classList.remove("lifted"));
+    menu.classList.remove("closing");
+  };
+  if (animate === false || matchMedia("(prefers-reduced-motion: reduce)").matches) { finish(); return; }
+  menu.classList.add("closing");
+  setTimeout(finish, 150);
 }
 function openMenu(row, reactOnly){
   if (!row || !row.isConnected) return;
@@ -955,6 +1051,7 @@ function openMenu(row, reactOnly){
   $("menuReply").style.display = reactOnly ? "none" : "";
   $("menuCopy").style.display = reactOnly ? "none" : "";
   $("reacts").querySelectorAll("button").forEach(b => b.classList.toggle("on", m.reactions[me] === b.dataset.emoji));
+  menu.classList.remove("closing");
   $("menuBack").hidden = false;
   menu.hidden = false;
   const mw = menu.offsetWidth, mh = menu.offsetHeight;
@@ -978,12 +1075,8 @@ $("menuCopy").onclick = async () => {
   const m = msgs.find(x => x.id === menuId);
   closeMenu();
   if (!m) return;
-  try {
-    await navigator.clipboard.writeText(String(m.text || ""));
-    flash("Copied");
-  } catch(e) {
-    flash("Unable to copy");
-  }
+  try { await navigator.clipboard.writeText(String(m.text || "")); toast("Copied"); }
+  catch(e) { flash("Unable to copy"); }
 };
 
 let lpTimer = 0, lpX = 0, lpY = 0;
@@ -1001,7 +1094,6 @@ box.addEventListener("pointermove", e => { if (lpTimer && Math.hypot(e.clientX -
 ["pointerup", "pointercancel", "pointerleave"].forEach(t => box.addEventListener(t, lpCancel));
 box.addEventListener("scroll", () => { lpCancel(); closeMenu(); });
 box.addEventListener("contextmenu", e => {
-  /* touch devices: stop the system menu; use ours as a fallback if the timer did not fire */
   if (!matchMedia("(hover:none)").matches) return;
   const b = e.target.closest(".b");
   if (!b) return;
@@ -1010,14 +1102,15 @@ box.addEventListener("contextmenu", e => {
 });
 document.addEventListener("pointerdown", e => { if (!menu.hidden && !menu.contains(e.target)) closeMenu(); }, true);
 
-/* phone: swipe a bubble to the right to reply */
+/* phone: swipe to reply with elastic feedback */
 const SW_MAX = 72, SW_AT = 56;
-let sw = null;
+let sw = null, swArmed = false;
 box.addEventListener("pointerdown", e => {
   if (e.pointerType === "mouse") return;
   const b = e.target.closest(".b");
   if (!b) return;
   sw = { row: b.closest(".row"), x: e.clientX, y: e.clientY, on: false, dx: 0 };
+  swArmed = false;
 });
 box.addEventListener("pointermove", e => {
   if (!sw) return;
@@ -1031,13 +1124,21 @@ box.addEventListener("pointermove", e => {
   sw.row.classList.add("sw");
   sw.row.style.setProperty("--sw", sw.dx + "px");
   sw.row.style.setProperty("--op", Math.min(sw.dx / SW_AT, 1));
+  const armed = sw.dx >= SW_AT;
+  if (armed !== swArmed) {
+    swArmed = armed;
+    sw.row.classList.toggle("armed", armed);
+    sw.row.style.setProperty("--sc", armed ? "1.25" : "1");
+    try { if (navigator.vibrate) navigator.vibrate(armed ? 10 : 4); } catch(_){}
+  }
 });
 const swEnd = e => {
   if (!sw) return;
-  const s = sw; sw = null;
-  s.row.classList.remove("sw");
+  const s = sw; sw = null; swArmed = false;
+  s.row.classList.remove("sw", "armed");
   s.row.style.removeProperty("--sw");
   s.row.style.removeProperty("--op");
+  s.row.style.removeProperty("--sc");
   if (e.type === "pointerup" && s.on && s.dx >= SW_AT && s.row.isConnected) {
     const m = msgs.find(x => x.id === s.row.dataset.id);
     if (m) { try{ if (navigator.vibrate) navigator.vibrate(12); }catch(_){} setReply(m); }
@@ -1045,14 +1146,13 @@ const swEnd = e => {
 };
 ["pointerup", "pointercancel"].forEach(t => box.addEventListener(t, swEnd));
 
-/* double-tap (phone) or double-click (computer) a message to give it a heart */
+/* double-tap / double-click to heart */
 const HEART = REACTIONS[0][0];
 function heart(row){
-  /* cancel any pending Sent/Seen toggle and ignore the click that follows the double-tap */
   clearTimeout(statusTimer);
   suppressClickUntil = Date.now() + 450;
   const m = row && msgs.find(x => x.id === row.dataset.id);
-  if (!m || m.pending || m.reactions[me] === HEART) return;   // never un-hearts: remove it from the chip or menu
+  if (!m || m.pending || m.reactions[me] === HEART) return;
   try{ if (navigator.vibrate) navigator.vibrate(10); }catch(_){}
   react(m.id, HEART);
 }
@@ -1062,7 +1162,7 @@ box.addEventListener("pointerdown", e => {
 });
 box.addEventListener("pointerup", e => {
   const d = tapDown; tapDown = null;
-  if (!d || !menu.hidden) return;   // not a touch on a bubble, or a long-press menu is open
+  if (!d || !menu.hidden) return;
   const now = Date.now();
   if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10 || now - d.t > 300) { lastTap = { id: "", t: 0 }; return; }
   const row = e.target.closest(".row");
@@ -1075,10 +1175,9 @@ box.addEventListener("dblclick", e => {
   if (e.target.closest(".b")) heart(e.target.closest(".row"));
 });
 
-/* computer: hover button, and tapping a quote jumps to the original */
 box.addEventListener("click", e => {
   const chip = e.target.closest(".rx button");
-  if (chip) { react(chip.closest(".row").dataset.id, chip.dataset.emoji); return; }
+  if (chip) { react(chip.closest(".row").dataset.id, chip.dataset.emoji, chip); return; }
   const xb = e.target.closest(".reactb");
   if (xb) { openMenu(xb.closest(".row"), true); return; }
   const rb = e.target.closest(".rbtn");
@@ -1116,70 +1215,39 @@ let isTyping = false;
 
 async function updateMyTypingStatus(value) {
   if (!me || !db) return;
-
   try {
-    await setDoc(doc(db, "typing", me), {
-      typing: value,
-      updatedAt: serverTimestamp()
-    }, { merge: true });
-  } catch (e) {
-    console.warn("Typing status update failed:", e);
-  }
+    await setDoc(doc(db, "typing", me), { typing: value, updatedAt: serverTimestamp() }, { merge: true });
+  } catch (e) { console.warn("Typing status update failed:", e); }
 }
-
 function stopTyping() {
   clearTimeout(typingTimer);
   clearTimeout(typingHeartbeat);
-
-  if (isTyping) {
-    isTyping = false;
-    updateMyTypingStatus(false);
-  }
+  if (isTyping) { isTyping = false; updateMyTypingStatus(false); }
 }
-
 function sendTypingHeartbeat() {
   if (!isTyping || !ta.value.trim()) return;
-
   updateMyTypingStatus(true);
-
   typingHeartbeat = setTimeout(sendTypingHeartbeat, 2000);
 }
-
 ta.addEventListener("input", () => {
   grow();
-
   if (ta.value.trim()) {
-    if (!isTyping) {
-      isTyping = true;
-      sendTypingHeartbeat();
-    }
-
+    if (!isTyping) { isTyping = true; sendTypingHeartbeat(); }
     clearTimeout(typingTimer);
-
-    typingTimer = setTimeout(() => {
-      stopTyping();
-    }, 2500);
-  } else {
-    stopTyping();
-  }
+    typingTimer = setTimeout(() => stopTyping(), 2500);
+  } else stopTyping();
 });
 ta.addEventListener("blur", stopTyping);
-/* tapping the text box: once the keyboard is up, slide to the newest message */
 ta.addEventListener("focus", () => { [120, 320].forEach(ms => setTimeout(() => { fit(); toBottom(); }, ms)); });
-
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden) stopTyping();
-});
-
+document.addEventListener("visibilitychange", () => { if (document.hidden) stopTyping(); });
 ta.addEventListener("keydown", e => {
   if (e.key === "Enter" && !e.shiftKey && matchMedia("(pointer:fine)").matches) { e.preventDefault(); $("send").requestSubmit(); }
 });
-sb.addEventListener("pointerdown", e => e.preventDefault()); // keeps the keyboard open
+sb.addEventListener("pointerdown", e => e.preventDefault());
 $("send").onsubmit = e => {
   e.preventDefault();
   const text = ta.value.trim();
   if (!text || !me) return;
-
   stopTyping();
   flyOut(text);
   ta.value = ""; grow(); ta.focus();
