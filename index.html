@@ -59,7 +59,7 @@ button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
 [data-theme=dark] .err{color:#FF8A7A}
 
 /* header */
-header{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--surface);border-bottom:1px solid var(--line)}
+header{position:relative;z-index:41;display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--surface);border-bottom:1px solid var(--line)}
 .who{flex:1;min-width:0}
 .who b{display:block;font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .who small{display:block;font-size:12px;color:var(--muted);min-height:15px;transition:opacity .25s ease}
@@ -136,6 +136,7 @@ header{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var
 #msgs.at-top{-webkit-mask-image:linear-gradient(to bottom,#000 0,#000 calc(100% - 12px),transparent 100%);mask-image:linear-gradient(to bottom,#000 0,#000 calc(100% - 12px),transparent 100%)}
 #msgs.at-bottom{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 12px,#000 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 12px,#000 100%)}
 #msgs.at-top.at-bottom{-webkit-mask-image:none;mask-image:none}
+#msgs.menu-open{-webkit-mask-image:none!important;mask-image:none!important;transition:none}
 .more{display:block;margin:2px auto 10px;padding:6px 14px;border-radius:16px;background:var(--surface);border:1px solid var(--line);color:var(--accent);font-size:13px;transition:transform .18s cubic-bezier(.34,1.56,.64,1),background-color .18s}
 .more:active{transform:scale(.95)}
 .day{text-align:center;color:var(--muted);font-size:12px;margin:16px 0 8px;animation:dayIn .3s ease both}
@@ -1125,10 +1126,11 @@ function jumpTo(id){
 }
 
 function closeMenu(animate){
-  if (menu.hidden) { menuId = null; $("menuBack").hidden = true; return; }
+  if (menu.hidden) { menuId = null; $("menuBack").hidden = true; box.classList.remove("menu-open"); return; }
   const finish = () => {
     menu.hidden = true; menuId = null;
     $("menuBack").hidden = true;
+    box.classList.remove("menu-open");
     box.querySelectorAll(".row.lifted").forEach(r => r.classList.remove("lifted"));
     menu.classList.remove("closing");
   };
@@ -1157,6 +1159,7 @@ function openMenu(row, reactOnly){
   menu.style.setProperty("--oy", top < r.top ? "100%" : "0%");
   menu.style.setProperty("--ox", m.from === me ? "100%" : "0%");
   menu.style.top = top + "px"; menu.style.left = left + "px";
+  box.classList.add("menu-open");
   row.classList.add("lifted");
   try{ if (navigator.vibrate) navigator.vibrate(12); }catch(e){}
 }
