@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bubba Chat</title>
+<script>try{var t=localStorage.getItem("theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.dataset.theme=t;}catch(e){}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
@@ -17,10 +18,10 @@
   --surface:#FFFFFF;
   --line:#D6EBFA;
   --text:#243B53;
-  --muted:#71869B;
-  --mine:#2F86BF;
+  --muted:#5A6F84;
+  --mine:#2477AD;
   --theirs:#E5F4FC;
-  --accent:#2B84BD;
+  --accent:#1F6EA5;
   --avatar:#A9DDF7;
   --avatar-fg:#FFFFFF;
   --h:100dvh;
@@ -31,7 +32,7 @@
   --line:#29485E;
   --text:#E8F6FF;
   --muted:#A5C3D8;
-  --mine:#397FA8;
+  --mine:#34769F;
   --theirs:#23445A;
   --accent:#83D0F5;
   --avatar:#397FA8;
@@ -215,7 +216,7 @@ header{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var
 @keyframes hl{0%,55%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:0 0 0 3px transparent}}
 @media (prefers-reduced-motion:reduce){.row.hl .b{animation:none;box-shadow:0 0 0 3px var(--accent)}.row{transition:none}#msgs{scroll-behavior:auto}}
 #pill{position:absolute;left:50%;transform:translateX(-50%) translateY(0);bottom:12px;background:var(--mine);color:#fff;border-radius:20px;padding:7px 16px;font-size:13px;box-shadow:0 4px 14px rgba(36,59,83,.3);transition:transform .22s cubic-bezier(.34,1.56,.64,1),opacity .18s,box-shadow .18s;animation:pillPulse 2.4s ease-in-out infinite}
-#pill[hidden]{transform:translateX(-50%) translateY(10px);opacity:0;display:block;pointer-events:none;animation:none}
+#pill[hidden]{display:block!important;visibility:hidden;transform:translateX(-50%) translateY(10px);opacity:0;pointer-events:none;animation:none;transition:transform .22s cubic-bezier(.34,1.56,.64,1),opacity .18s,visibility 0s linear .22s}
 @keyframes pillPulse{0%,100%{box-shadow:0 4px 14px rgba(36,59,83,.3)}50%{box-shadow:0 4px 18px rgba(47,134,191,.55)}}
 @media (prefers-reduced-motion:reduce){ #pill{animation:none;transition:none} }
 
@@ -387,7 +388,7 @@ form#send{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app-check.js";
-import { initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager, collection, addDoc, query, orderBy, limit, onSnapshot, serverTimestamp, doc, setDoc, updateDoc, deleteField, FieldPath } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+import { initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager, collection, addDoc, query, orderBy, limit, startAfter, endAt, onSnapshot, serverTimestamp, doc, setDoc, updateDoc, deleteField, FieldPath } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 /* ===== SETTINGS ===== */
 const firebaseConfig = {
@@ -429,10 +430,10 @@ const parseReactions = r => {
 const GENERIC = '<svg viewBox="0 0 40 40"><circle cx="20" cy="15" r="7" fill="currentColor"/><path d="M6 36c1-8 7-12 14-12s13 4 14 12z" fill="currentColor"/></svg>';
 
 /* theme (with radial reveal view transition) */
-function applyTheme(t){
+function applyTheme(t, save = true){
   document.documentElement.dataset.theme = t;
   $("themeColor").content = t === "dark" ? "#102333" : "#EFF8FF";
-  try{ localStorage.setItem("theme", t); }catch(e){}
+  if (save) { try{ localStorage.setItem("theme", t); }catch(e){} }
 }
 function setTheme(t, origin){
   if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -453,8 +454,13 @@ function setTheme(t, origin){
     );
   }).catch(() => {});
 }
-let savedTheme = "light"; try{ savedTheme = localStorage.getItem("theme") || "light"; }catch(e){}
-applyTheme(savedTheme);
+const darkMq = matchMedia("(prefers-color-scheme: dark)");
+let savedTheme = null; try{ savedTheme = localStorage.getItem("theme"); }catch(e){}
+applyTheme(savedTheme || (darkMq.matches ? "dark" : "light"), false);
+if (darkMq.addEventListener) darkMq.addEventListener("change", ev => {
+  let s2 = null; try{ s2 = localStorage.getItem("theme"); }catch(_){}
+  if (!s2) applyTheme(ev.matches ? "dark" : "light", false);
+});
 $("theme").onclick = () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
 
 /* keep layout above the keyboard (iPhone) */
@@ -463,7 +469,14 @@ function fit(){
   window.scrollTo(0, 0);
 }
 const refit = () => { const was = nearBottom(); fit(); if (was) toBottom(); };
-if (window.visualViewport) visualViewport.addEventListener("resize", refit);
+if (window.visualViewport) {
+  visualViewport.addEventListener("resize", refit);
+  let vvRaf = 0;
+  visualViewport.addEventListener("scroll", () => {
+    cancelAnimationFrame(vvRaf);
+    vvRaf = requestAnimationFrame(fit);
+  });
+}
 addEventListener("resize", refit); fit();
 
 /* service worker */
@@ -480,16 +493,20 @@ let db;
 try { db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
 catch(e){ db = getFirestore(app); }
 
+const avatarCache = new Map(); // uid -> loaded <img>, or false if missing
 const avatar = (u, s) => {
   const a = el("div", "avatar");
   a.style.setProperty("--s", s + "px");
   a.innerHTML = GENERIC;
-  if (u) {
-    const img = new Image();
-    img.alt = "";
-    img.onload = () => a.replaceChildren(img);
-    img.src = "avatars/" + encodeURIComponent(u) + ".jpg";
-  }
+  if (!u) return a;
+  const hit = avatarCache.get(u);
+  if (hit) { a.replaceChildren(hit.cloneNode()); return a; }
+  if (hit === false) return a;
+  const img = new Image();
+  img.alt = "";
+  img.onload = () => { avatarCache.set(u, img); a.replaceChildren(img.cloneNode()); };
+  img.onerror = () => avatarCache.set(u, false);
+  img.src = "avatars/" + encodeURIComponent(u) + ".jpg";
   return a;
 };
 
@@ -528,7 +545,7 @@ $("logout").onclick = async () => {
 };
 
 /* chat state */
-let me = null, peer = null, unsub = null, unsubRead = null, unsubTyping = null, msgs = [], seenAt = 0, positioned = false, flashTimer = 0;
+let me = null, peer = null, segs = [], unsubRead = null, unsubTyping = null, msgs = [], seenAt = 0, positioned = false, flashTimer = 0;
 let peerReadAt = 0, marked = 0;
 let openStatusId = null;
 let statusTimer = 0, suppressClickUntil = 0;
@@ -539,7 +556,8 @@ const animateIds = new Set();
 const animateReactIds = new Map();
 const prevReactionCounts = new Map(); // per message id -> Map(emoji -> count)
 let replyTo = null, menuId = null;
-let limitN = PAGE, older = null;
+let older = null;
+const rowCache = new Map(), miscCache = new Map();
 const box = $("msgs"), ta = $("in"), sb = $("sb"), pill = $("pill");
 const nearBottom = () => box.scrollHeight - box.scrollTop - box.clientHeight < 120;
 const toBottom = () => { box.scrollTop = box.scrollHeight; pill.hidden = true; };
@@ -578,7 +596,7 @@ function stopPresence(){ clearInterval(presenceBeat); clearInterval(presenceTick
 function startPresence(){
   stopPresence();
   if (document.visibilityState === "visible") pushPresence(true);
-  presenceBeat = setInterval(() => { if (document.visibilityState === "visible") pushPresence(true); }, 30000);
+  presenceBeat = setInterval(() => { if (document.visibilityState === "visible") pushPresence(true); }, 60000);
   presenceTick = setInterval(updatePresence, 30000);
 }
 document.addEventListener("visibilitychange", () => { if (me) pushPresence(document.visibilityState === "visible"); });
@@ -653,123 +671,167 @@ function markRead(){
   setDoc(doc(db, "reads", me), { lastReadAt: serverTimestamp() }, { merge: true }).catch(() => { marked = 0; });
 }
 
+function buildRow(m, cp, cn, statusText){
+  const mine = m.from === me;
+  const row = el("div", "row " + (mine ? "mine" : "theirs") + (cp ? " cp" : " sp") + (cn ? " cn" : "") + (m.pending ? " pending" : ""));
+  row.dataset.id = m.id;
+
+  if (animateIds.has(m.id)) {
+    row.classList.add("message-enter");
+    animateIds.delete(m.id);
+    row.addEventListener("animationend", ev => { if (ev.target === row) row.classList.remove("message-enter"); });
+  }
+  if (!mine) row.append(cn ? el("div", "ph") : avatar(m.from, 28));
+  const col = el("div", "col");
+  const bub = el("div", "b");
+  if (m.reply) {
+    const qn = m.reply.from === me ? "You" : "Bubba Patotiee";
+    const q = el("div", "quote");
+    q.dataset.reply = m.reply.id;
+    q.append(el("b", "", qn), el("span", "", m.reply.text));
+    bub.append(q);
+  }
+  bub.append(document.createTextNode(m.text));
+
+  if (!cp) col.append(el("div", "t", clock(m.ms)));
+  col.append(bub);
+
+  if (mine && !m.pending) {
+    const status = el("div", "t status");
+    status.dataset.for = m.id;
+    status.textContent = statusText;
+    status.classList.toggle("open", openStatusId === m.id);
+
+    bub.addEventListener("click", e => {
+      if (e.target.closest(".quote")) return;
+      if (e.detail > 1 || Date.now() < suppressClickUntil) { clearTimeout(statusTimer); return; }
+      clearTimeout(statusTimer);
+      statusTimer = setTimeout(() => {
+        const was = nearBottom();
+        openStatusId = openStatusId === m.id ? null : m.id;
+        box.querySelectorAll(".t.status").forEach(x => {
+          x.classList.toggle("open", x.dataset.for === openStatusId);
+        });
+        if (openStatusId && was) {
+          const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+          box.scrollTo({ top: box.scrollHeight, behavior: calm ? "auto" : "smooth" });
+        }
+      }, 280);
+    });
+    col.append(status);
+  }
+  if (m.pending) col.append(el("div", "t", "Sending\u2026"));
+
+  const counts = new Map();
+  Object.keys(m.reactions).forEach(u => counts.set(m.reactions[u], (counts.get(m.reactions[u]) || 0) + 1));
+  if (counts.size) {
+    const rx = el("div", "rx");
+    const prevCounts = prevReactionCounts.get(m.id) || new Map();
+    REACTIONS.forEach(([e, name]) => {
+      const n = counts.get(e); if (!n) return;
+      const c = el("button", m.reactions[me] === e ? "on" : "", n > 1 ? e + " " + n : e);
+      const pops = animateReactIds.get(m.id);
+      if (pops && pops.has(e)) {
+        c.classList.add("heart-pop");
+        pops.delete(e);
+        if (!pops.size) animateReactIds.delete(m.id);
+      } else {
+        const before = prevCounts.get(e) || 0;
+        if (before === 0 && hasInitialSnapshot) c.classList.add("enter");
+      }
+      c.addEventListener("animationend", () => c.classList.remove("heart-pop", "enter"));
+      c.type = "button"; c.dataset.emoji = e;
+      c.setAttribute("aria-label", name + " reaction" + (n > 1 ? " x" + n : "") + (m.reactions[me] === e ? ", yours. Tap to remove" : ""));
+      rx.append(c);
+    });
+    col.append(rx);
+  }
+  prevReactionCounts.set(m.id, counts);
+
+  const rbtn = el("button", "rbtn");
+  rbtn.type = "button"; rbtn.setAttribute("aria-label", "Reply"); rbtn.innerHTML = REPLY_ICON;
+  const xbtn = el("button", "rbtn reactb");
+  xbtn.type = "button"; xbtn.setAttribute("aria-label", "React"); xbtn.innerHTML = REACT_ICON;
+
+  if (mine) row.append(xbtn, rbtn, col); else row.append(col, rbtn, xbtn);
+  return row;
+}
+
+/* incremental render: rows are reused when nothing about them changed */
 function render(mode){
   const quiet = mode === "quiet";
   const restore = mode && typeof mode === "object" ? mode : null;
   const wasNear = nearBottom();
-  box.textContent = "";
+  const nodes = [], fresh = [], seenIds = new Set(), usedMisc = new Set();
+  const misc = (key, make) => {
+    let n = miscCache.get(key);
+    if (!n) { n = make(); miscCache.set(key, n); }
+    usedMisc.add(key);
+    return n;
+  };
   let divEl = null;
 
   $("empty").hidden = msgs.length > 0;
 
-  if (msgs.length >= limitN) {
-    const more = el("button", "more", "Load older messages");
-    more.type = "button";
-    more.onclick = loadOlder;
-    box.append(more);
+  if (canLoadMore()) {
+    nodes.push(misc("more", () => {
+      const more = el("button", "more", "Load older messages");
+      more.type = "button";
+      more.onclick = loadOlder;
+      return more;
+    }));
   }
 
   msgs.forEach((m, i) => {
     const p = msgs[i-1], n = msgs[i+1];
     const newDay = !p || !sameDay(p.ms, m.ms);
-    if (newDay) box.append(el("div", "day", dayLabel(m.ms)));
+    if (newDay) {
+      const lbl = dayLabel(m.ms);
+      nodes.push(misc("day|" + new Date(m.ms).toDateString() + "|" + lbl, () => el("div", "day", lbl)));
+    }
     let divHere = false;
-    if (!divEl && seenAt > 0 && m.from !== me && m.ms > seenAt && !m.pending) { divEl = el("div", "newdiv", "New messages"); box.append(divEl); divHere = true; }
+    if (!divEl && seenAt > 0 && m.from !== me && m.ms > seenAt && !m.pending) {
+      divEl = misc("newdiv", () => el("div", "newdiv", "New messages"));
+      nodes.push(divEl);
+      divHere = true;
+    }
     const link = (a, b) => a && b && a.from === b.from && sameDay(a.ms, b.ms) && b.ms - a.ms < 600000;
     const cp = link(p, m) && !divHere, cn = link(m, n);
     const mine = m.from === me;
-    const row = el("div", "row " + (mine ? "mine" : "theirs") + (cp ? " cp" : " sp") + (cn ? " cn" : "") + (m.pending ? " pending" : ""));
-    row.dataset.id = m.id;
-    if (menuId === m.id && !menu.hidden) row.classList.add("lifted");
-
-    if (animateIds.has(m.id)) {
-      row.classList.add("message-enter");
-      animateIds.delete(m.id);
+    const statusText = mine && !m.pending ? (peerReadAt >= m.ms ? seenLabel(peerReadAt) : "Sent") : "";
+    const sig = [
+      m.text, m.ms, m.from, m.pending ? 1 : 0, cp ? 1 : 0, cn ? 1 : 0,
+      m.reply ? m.reply.id + "|" + m.reply.from + "|" + m.reply.text : "",
+      Object.keys(m.reactions).sort().map(k => k + m.reactions[k]).join(","),
+      statusText
+    ].join("\u0001");
+    let ent = rowCache.get(m.id);
+    if (!ent || ent.sig !== sig) {
+      ent = { sig, row: buildRow(m, cp, cn, statusText) };
+      rowCache.set(m.id, ent);
+      fresh.push(ent.row.querySelector(".b"));
     }
-    if (!mine) row.append(cn ? el("div", "ph") : avatar(m.from, 28));
-    const col = el("div", "col");
-    const bub = el("div", "b");
-    if (m.reply) {
-      const qn = m.reply.from === me ? "You" : "Bubba Patotiee";
-      const q = el("div", "quote");
-      q.dataset.reply = m.reply.id;
-      q.append(el("b", "", qn), el("span", "", m.reply.text));
-      bub.append(q);
-    }
-    bub.append(document.createTextNode(m.text));
-
-    if (!cp) {
-      const t = el("div", "t", clock(m.ms));
-      col.append(t);
-    }
-
-    col.append(bub);
-    if (m.from === me && !m.pending) {
-      const status = el("div", "t status");
-      status.dataset.for = m.id;
-
-      status.textContent = peerReadAt >= m.ms ? seenLabel(peerReadAt) : "Sent";
-
-      const open = openStatusId === m.id;
-      status.classList.toggle("open", open);
-
-      bub.addEventListener("click", e => {
-        if (e.target.closest(".quote")) return;
-        if (e.detail > 1 || Date.now() < suppressClickUntil) { clearTimeout(statusTimer); return; }
-        clearTimeout(statusTimer);
-        statusTimer = setTimeout(() => {
-          const was = nearBottom();
-          openStatusId = openStatusId === m.id ? null : m.id;
-          box.querySelectorAll(".t.status").forEach(x => {
-            const show = x.dataset.for === openStatusId;
-            x.classList.toggle("open", show);
-          });
-          if (openStatusId && was) {
-            const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-            box.scrollTo({ top: box.scrollHeight, behavior: calm ? "auto" : "smooth" });
-          }
-        }, 280);
-      });
-
-      col.append(status);
-    }
-    if (m.pending) {
-      col.append(el("div", "t", "Sending…"));
-    }
-    const counts = new Map();
-    Object.keys(m.reactions).forEach(u => counts.set(m.reactions[u], (counts.get(m.reactions[u]) || 0) + 1));
-    if (counts.size) {
-      const rx = el("div", "rx");
-      const prevCounts = prevReactionCounts.get(m.id) || new Map();
-      REACTIONS.forEach(([e, name]) => {
-        const n = counts.get(e); if (!n) return;
-        const c = el("button", m.reactions[me] === e ? "on" : "", n > 1 ? e + " " + n : e);
-        const pops = animateReactIds.get(m.id);
-        if (pops && pops.has(e)) {
-          c.classList.add("heart-pop");
-          pops.delete(e);
-          if (!pops.size) animateReactIds.delete(m.id);
-        } else {
-          const before = prevCounts.get(e) || 0;
-          if (before === 0 && hasInitialSnapshot) c.classList.add("enter");
-        }
-        c.type = "button"; c.dataset.emoji = e;
-        c.setAttribute("aria-label", name + " reaction" + (n > 1 ? " x" + n : "") + (m.reactions[me] === e ? ", yours. Tap to remove" : ""));
-        rx.append(c);
-      });
-      col.append(rx);
-    }
-    prevReactionCounts.set(m.id, counts);
-    const rbtn = el("button", "rbtn");
-    rbtn.type = "button"; rbtn.setAttribute("aria-label", "Reply"); rbtn.innerHTML = REPLY_ICON;
-    const xbtn = el("button", "rbtn reactb");
-    xbtn.type = "button"; xbtn.setAttribute("aria-label", "React"); xbtn.innerHTML = REACT_ICON;
-
-    if (mine) row.append(xbtn, rbtn, col); else row.append(col, rbtn, xbtn);
-    box.append(row);
+    seenIds.add(m.id);
+    nodes.push(ent.row);
   });
 
-  tighten();
+  rowCache.forEach((_, id) => { if (!seenIds.has(id)) rowCache.delete(id); });
+  miscCache.forEach((_, k) => { if (!usedMisc.has(k)) miscCache.delete(k); });
+
+  /* reconcile in place: drop stale nodes, then insert/move only what differs */
+  const want = new Set(nodes);
+  [...box.children].forEach(c => { if (!want.has(c)) c.remove(); });
+  let ref = box.firstChild;
+  nodes.forEach(n => {
+    if (n === ref) ref = ref.nextSibling;
+    else box.insertBefore(n, ref);
+  });
+
+  tighten(fresh);
+
+  /* open status line and lifted row follow current state */
+  box.querySelectorAll(".t.status").forEach(x => x.classList.toggle("open", x.dataset.for === openStatusId));
+  box.querySelectorAll(".row").forEach(r => r.classList.toggle("lifted", !!menuId && !menu.hidden && r.dataset.id === menuId));
 
   if (restore) {
     box.scrollTop = box.scrollHeight - restore.h + restore.top;
@@ -786,13 +848,12 @@ function render(mode){
     if (last && document.visibilityState === "visible") { try{ localStorage.setItem(seenKey(), String(last.ms)); }catch(e){} }
     markRead();
   }
-  // refresh mask classes
   box.classList.toggle("at-top", box.scrollTop <= 1);
   box.classList.toggle("at-bottom", nearBottom());
 }
 
-function tighten(){
-  const bubs = [...box.querySelectorAll(".b")];
+function tighten(list){
+  const bubs = list || [...box.querySelectorAll(".b")];
   bubs.forEach(b => { b.style.width = ""; });
   const out = [];
   bubs.forEach(b => {
@@ -809,49 +870,72 @@ function tighten(){
   });
   out.forEach(([b, w]) => { b.style.width = w + "px"; });
 }
-addEventListener("resize", tighten);
+addEventListener("resize", () => tighten());
+
+/* Messages are loaded in segments: a live "head" (newest) plus one live
+   segment per "Load older" click, each starting after the previous cursor,
+   so older pages are never re-read. */
+const canLoadMore = () => segs.length > 0 && segs[segs.length - 1].full;
+function stopMsgs(){ segs.forEach(s => s.unsub && s.unsub()); segs = []; }
+
+function watch(seg, q){
+  if (seg.unsub) seg.unsub();
+  seg.unsub = onSnapshot(q, { includeMetadataChanges: true }, snap => onSeg(seg, snap), () => {
+    flash("Unable to load messages");
+    if (older && older.seg === seg) older = null;
+  });
+}
 
 function listen(){
-  if (unsub) { unsub(); unsub = null; }
-  const q = query(collection(db, "messages"), orderBy("createdAt", "desc"), limit(limitN));
-  unsub = onSnapshot(q, { includeMetadataChanges: true }, snap => {
-    const prev = msgs;
-    msgs = snap.docs.map(d => {
-      const x = d.data({ serverTimestamps: "estimate" });
-      const sent = d.data().createdAt != null;
-      return { id: d.id, reply: parseReply(x.replyTo), reactions: parseReactions(x.reactions), from: x.from, text: x.text, ms: x.createdAt ? x.createdAt.toMillis() : Date.now(), pending: d.metadata.hasPendingWrites && !sent };
-    }).reverse();
+  stopMsgs();
+  const head = { list: [], last: null, full: false, unsub: null, bounded: false, page: false };
+  segs = [head];
+  watch(head, query(collection(db, "messages"), orderBy("createdAt", "desc"), limit(PAGE)));
+}
 
-    if (hasInitialSnapshot && !older) {
-      const previousMessages = new Map(prev.map(m => [m.id, m]));
-      msgs.forEach(m => {
-        const old = previousMessages.get(m.id);
-        if (!old) {
-          animateIds.add(m.id);
-          return;
+function onSeg(seg, snap){
+  if (!segs.includes(seg)) return;
+  const prev = msgs;
+  seg.list = snap.docs.map(d => {
+    const x = d.data({ serverTimestamps: "estimate" });
+    const sent = d.data().createdAt != null;
+    return { id: d.id, reply: parseReply(x.replyTo), reactions: parseReactions(x.reactions), from: x.from, text: x.text, ms: x.createdAt ? x.createdAt.toMillis() : Date.now(), pending: d.metadata.hasPendingWrites && !sent };
+  }).reverse();
+  if (snap.docs.length) seg.last = snap.docs[snap.docs.length - 1];
+  seg.full = !seg.bounded && snap.docs.length >= (seg.page ? STEP : PAGE);
+
+  msgs = [];
+  for (let i = segs.length - 1; i >= 0; i--) msgs.push(...segs[i].list);
+
+  if (hasInitialSnapshot && seg === segs[0] && !older) {
+    const previousMessages = new Map(prev.map(m => [m.id, m]));
+    msgs.forEach(m => {
+      const old = previousMessages.get(m.id);
+      if (!old) {
+        animateIds.add(m.id);
+        return;
+      }
+      Object.keys(m.reactions).forEach(uid => {
+        const em = m.reactions[uid];
+        if (em !== old.reactions[uid]) {
+          if (!animateReactIds.has(m.id)) animateReactIds.set(m.id, new Set());
+          animateReactIds.get(m.id).add(em);
         }
-        Object.keys(m.reactions).forEach(uid => {
-          const em = m.reactions[uid];
-          if (em !== old.reactions[uid]) {
-            if (!animateReactIds.has(m.id)) animateReactIds.set(m.id, new Set());
-            animateReactIds.get(m.id).add(em);
-          }
-        });
       });
-    }
+    });
+  }
 
-    hasInitialSnapshot = true;
+  hasInitialSnapshot = true;
+  announce(prev, msgs);
 
-    announce(prev, msgs);
-    let mode;
-    if (older) {
-      if (msgs.length > older.n || !snap.metadata.fromCache) { mode = older; older = null; }
-      else mode = "quiet";
-    } else if (positioned && prev.length === msgs.length && prev.every((p, i) => p.id === msgs[i].id)) {
-      mode = "quiet";
-    }
-    render(mode);
-  }, () => flash("Unable to load messages"));
+  let mode;
+  if (older && older.seg === seg) {
+    if (seg.list.length || !snap.metadata.fromCache) { mode = older; older = null; }
+    else mode = "quiet";
+  } else if (positioned && prev.length === msgs.length && prev.every((p, i) => p.id === msgs[i].id)) {
+    mode = "quiet";
+  }
+  render(mode);
 }
 
 function announce(prev, cur){
@@ -869,19 +953,29 @@ function announce(prev, cur){
 }
 
 function loadOlder(){
-  if (older) return;
-  older = { h: box.scrollHeight, top: box.scrollTop, n: msgs.length };
-  limitN += STEP;
-  listen();
+  if (older || !canLoadMore()) return;
+  const tail = segs[segs.length - 1];
+  if (!tail.last) return;
+  const col = collection(db, "messages");
+  const seg = { list: [], last: null, full: false, unsub: null, bounded: false, page: true };
+  older = { h: box.scrollHeight, top: box.scrollTop, n: msgs.length, seg };
+  if (segs.length === 1) {
+    /* head stops being "latest N" and becomes "everything down to this doc",
+       so new messages never fall into a gap between head and the older page */
+    tail.bounded = true;
+    watch(tail, query(col, orderBy("createdAt", "desc"), endAt(tail.last)));
+  }
+  segs.push(seg);
+  watch(seg, query(col, orderBy("createdAt", "desc"), startAfter(tail.last), limit(STEP)));
 }
 
 function start(){
-  msgs = []; positioned = false; box.textContent = "";
+  stopMsgs(); msgs = []; positioned = false; box.textContent = "";
   hasInitialSnapshot = false;
   animateIds.clear();
   animateReactIds.clear();
   prevReactionCounts.clear();
-  peerReadAt = 0; marked = 0; limitN = PAGE; older = null;
+  peerReadAt = 0; marked = 0; older = null; rowCache.clear(); miscCache.clear();
   clearReply(); closeMenu();
   try{ seenAt = +localStorage.getItem(seenKey()) || 0; }catch(e){ seenAt = 0; }
   $("peerName").textContent = "Bubba Patotiee";
@@ -920,7 +1014,7 @@ function start(){
     const ms = d && d.lastActive ? d.lastActive.toMillis() : 0;
     const live = !!d && d.online === true && !snap.metadata.fromCache;
     peerPresence = { online: live, ms: ms || peerPresence.ms };
-    if (live) presenceTimer = setTimeout(() => { peerPresence.online = false; updatePresence(); }, 75000);
+    if (live) presenceTimer = setTimeout(() => { peerPresence.online = false; updatePresence(); }, 130000);
     updatePresence();
   }, () => {});
   startPresence();
@@ -935,7 +1029,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 onAuthStateChanged(auth, user => {
-  if (unsub) { unsub(); unsub = null; }
+  stopMsgs();
   if (unsubRead) { unsubRead(); unsubRead = null; }
   if (unsubTyping) { unsubTyping(); unsubTyping = null; }
   clearTimeout(peerTypingTimer);
@@ -951,8 +1045,8 @@ onAuthStateChanged(auth, user => {
     $("login").hidden = true; $("chat").hidden = false;
     start();
   } else {
-    if (user) signOut(auth);
-    me = null; msgs = []; box.textContent = "";
+    if (user) { signOut(auth); $("err").textContent = "This account isn't allowed to use this chat."; }
+    me = null; msgs = []; box.textContent = ""; rowCache.clear(); miscCache.clear();
     clearReply(); closeMenu();
     $("chat").hidden = true; $("login").hidden = false;
   }
