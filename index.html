@@ -749,7 +749,8 @@ function bubbleOf(id){ return id && box.querySelector('.row[data-id="' + CSS.esc
 function loveBurst(id){
   if (REDUCE()) return;
   const b = bubbleOf(id);
-  const r = b ? b.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 2, width: 0, height: 0 };
+  let r = b ? b.getBoundingClientRect() : null;
+  if (!r || r.bottom < 0 || r.top > innerHeight) r = { left: innerWidth / 2, top: innerHeight / 2, width: 0, height: 0 };
   const cx = r.left + r.width / 2, cy = r.top + r.height / 2, spread = Math.min(r.width || 80, 180);
   for (let i = 0; i < 16; i++) {
     const h = el("div", "lheart", LOVE_HEARTS[i % LOVE_HEARTS.length]);
@@ -762,6 +763,14 @@ function loveBurst(id){
     setTimeout(() => h.remove(), 3500);
   }
   if (b) { b.classList.add("lovepulse"); b.addEventListener("animationend", () => b.classList.remove("lovepulse"), { once: true }); }
+}
+const lovePlayed = new Set();
+let lovePending = null;
+/* plays the queued heart burst once the app is actually visible (so it is seen even if the message arrived while away) */
+function flushLove(){
+  if (!lovePending || document.visibilityState !== "visible") return;
+  const id = lovePending; lovePending = null;
+  requestAnimationFrame(() => setTimeout(() => loveBurst(id), 350));
 }
 function bigHeart(row){
   if (REDUCE() || !row) return;
@@ -1045,7 +1054,7 @@ function onSeg(seg, snap){
       const old = previousMessages.get(m.id);
       if (!old) {
         animateIds.add(m.id);
-        if (LOVE_RE.test(String(m.text || "")) && Date.now() - m.ms < 120000) loveNew.push(m.id);
+        if (m.from === me && LOVE_RE.test(String(m.text || "")) && Date.now() - m.ms < 120000) { lovePlayed.add(m.id); loveNew.push(m.id); }
         return;
       }
       Object.keys(m.reactions).forEach(uid => {
@@ -1055,6 +1064,16 @@ function onSeg(seg, snap){
           animateReactIds.get(m.id).add(em);
         }
       });
+    });
+  }
+
+  /* incoming "i love you": play hearts for the receiver too, even on first load or after returning to the app */
+  if (seg === segs[0] && !older) {
+    msgs.forEach(m => {
+      if (m.from !== me && !m.pending && !lovePlayed.has(m.id) && m.ms > seenAt && Date.now() - m.ms < 86400000 && LOVE_RE.test(String(m.text || ""))) {
+        lovePlayed.add(m.id);
+        loveNew.push(m.id);
+      }
     });
   }
 
@@ -1070,10 +1089,8 @@ function onSeg(seg, snap){
     mode = "quiet";
   }
   render(mode);
-  if (loveNew.length && document.visibilityState === "visible") {
-    const id = loveNew[loveNew.length - 1];
-    requestAnimationFrame(() => loveBurst(id));
-  }
+  if (loveNew.length) lovePending = loveNew[loveNew.length - 1];
+  flushLove();
 }
 
 function announce(prev, cur){
@@ -1113,6 +1130,7 @@ function start(){
   animateIds.clear();
   animateReactIds.clear();
   prevReactionCounts.clear();
+  lovePlayed.clear(); lovePending = null;
   peerReadAt = 0; marked = 0; older = null; rowCache.clear(); miscCache.clear();
   skelDone = false; $("skel").hidden = false; clearTimeout(skelTimer);
   skelTimer = setTimeout(() => { endSkel(); render("quiet"); }, 7000);
@@ -1166,6 +1184,7 @@ document.addEventListener("visibilitychange", () => {
   const unread = msgs.some(m => m.from !== me && !m.pending && m.ms > seenAt);
   if (unread) { positioned = false; render(); }
   else markRead();
+  flushLove();
 });
 
 onAuthStateChanged(auth, user => {
