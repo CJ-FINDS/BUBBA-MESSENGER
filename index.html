@@ -680,6 +680,8 @@ function render(mode){
     box.append(row);
   });
 
+  tighten();
+
   if (restore) {
     box.scrollTop = box.scrollHeight - restore.h + restore.top;
     markRead();
@@ -696,6 +698,27 @@ function render(mode){
     markRead();
   }
 }
+
+/* shrink each multi-line bubble to its longest line so there is no empty space on the right */
+function tighten(){
+  const bubs = [...box.querySelectorAll(".b")];
+  bubs.forEach(b => { b.style.width = ""; });
+  const out = [];
+  bubs.forEach(b => {
+    const t = b.lastChild;
+    if (!t || t.nodeType !== 3 || b.querySelector(".quote")) return;
+    const rg = document.createRange();
+    rg.selectNodeContents(t);
+    const rects = rg.getClientRects();
+    if (rects.length < 2) return;   // single line already fits snugly
+    const cs = getComputedStyle(b), br = b.getBoundingClientRect();
+    let right = 0;
+    for (const q of rects) right = Math.max(right, q.right);
+    out.push([b, Math.ceil(right - br.left + parseFloat(cs.paddingRight)) + 1]);
+  });
+  out.forEach(([b, w]) => { b.style.width = w + "px"; });
+}
+addEventListener("resize", tighten);
 
 /* messages listener (re-created with a bigger limit when loading older history) */
 function listen(){
