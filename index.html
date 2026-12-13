@@ -1060,6 +1060,18 @@ box.addEventListener("click", e => {
 });
 
 /* composer */
+function flyOut(text){
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const r = ta.getBoundingClientRect();
+  const g = el("div", "fly", text.slice(0, 200));
+  g.setAttribute("aria-hidden", "true");
+  document.body.append(g);
+  g.style.left = Math.max(8, r.right - g.offsetWidth - 4) + "px";
+  g.style.top = (r.bottom - g.offsetHeight - 4) + "px";
+  g.addEventListener("animationend", () => g.remove());
+  setTimeout(() => g.remove(), 800);
+}
+
 const grow = () => {
   ta.style.height = "auto";
   ta.style.height = Math.min(ta.scrollHeight, 120) + "px";
