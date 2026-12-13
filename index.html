@@ -391,8 +391,10 @@ function fit(){
   document.documentElement.style.setProperty("--h", (window.visualViewport ? visualViewport.height : innerHeight) + "px");
   window.scrollTo(0, 0);
 }
-if (window.visualViewport) visualViewport.addEventListener("resize", () => { fit(); if (nearBottom()) toBottom(); });
-addEventListener("resize", fit); fit();
+/* check "was at the bottom" BEFORE the box shrinks, so opening the keyboard keeps the newest message in view */
+const refit = () => { const was = nearBottom(); fit(); if (was) toBottom(); };
+if (window.visualViewport) visualViewport.addEventListener("resize", refit);
+addEventListener("resize", refit); fit();
 
 /* service worker (installable app + offline shell) */
 if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
@@ -1155,6 +1157,8 @@ ta.addEventListener("input", () => {
   }
 });
 ta.addEventListener("blur", stopTyping);
+/* tapping the text box: once the keyboard is up, slide to the newest message */
+ta.addEventListener("focus", () => { [120, 320].forEach(ms => setTimeout(() => { fit(); toBottom(); }, ms)); });
 
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) stopTyping();
