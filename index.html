@@ -103,6 +103,9 @@ header{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var
   #typingDots span{animation:none;opacity:.8}
 }
 
+#peerAv{position:relative;display:block;line-height:0;flex:none}
+#peerAv.active::after{content:"";position:absolute;right:0;bottom:0;width:11px;height:11px;border-radius:50%;background:#31C48D;border:2px solid var(--surface)}
+
 /* avatar */
 .avatar{width:var(--s,36px);height:var(--s,36px);border-radius:50%;background:var(--avatar);color:var(--avatar-fg);overflow:hidden;flex:none;display:grid;place-items:end center}
 .avatar svg,.avatar img{width:100%;height:100%;object-fit:cover;display:block}
@@ -212,7 +215,25 @@ form#send{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + 
 #replybar .ib{width:32px;height:32px;flex:none}
 
 /* long-press menu (phones) */
-#menu{position:fixed;z-index:50;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 24px rgba(16,35,51,.25);padding:4px}
+#menuBack{position:fixed;inset:0;z-index:40;background:rgba(16,35,51,.28);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);animation:fadeIn .18s ease both}
+#menu{position:fixed;z-index:50;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 32px rgba(16,35,51,.3);padding:4px;transform-origin:var(--ox,50%) var(--oy,100%);animation:menuIn .22s cubic-bezier(.2,.9,.3,1.25) both}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes menuIn{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:scale(1)}}
+#menu #reacts button{animation:emojiIn .3s cubic-bezier(.34,1.56,.64,1) backwards;transition:transform .12s ease}
+#menu #reacts button:nth-child(1){animation-delay:.04s}
+#menu #reacts button:nth-child(2){animation-delay:.08s}
+#menu #reacts button:nth-child(3){animation-delay:.12s}
+#menu #reacts button:nth-child(4){animation-delay:.16s}
+#menu #reacts button:nth-child(5){animation-delay:.2s}
+#menu #reacts button:nth-child(6){animation-delay:.24s}
+#menu #reacts button:active{transform:scale(1.35)}
+@keyframes emojiIn{from{opacity:0;transform:translateY(8px) scale(.4)}to{opacity:1;transform:none}}
+.t.status-in{animation:statusIn .24s ease both}
+@keyframes statusIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.t.status-in{animation:none}}
+.row.lifted{z-index:45}
+.row.lifted .b{transform:scale(1.04);box-shadow:0 10px 28px rgba(16,35,51,.35);transition:transform .18s cubic-bezier(.2,.9,.3,1.25),box-shadow .18s}
+@media (prefers-reduced-motion:reduce){#menuBack,#menu,#menu #reacts button{animation:none}.row.lifted .b{transform:none;transition:none}}
 #menu button{display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:10px;font-size:15px;color:var(--text)}
 #menu button:active{background:var(--bg)}
 
@@ -287,6 +308,7 @@ form#send{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + 
     <textarea id="in" rows="1" maxlength="2000" placeholder="Message" aria-label="Message"></textarea>
     <button id="sb" type="submit" disabled aria-label="Send"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
   </form>
+  <div id="menuBack" hidden></div>
   <div id="menu" hidden>
     <div id="reacts" role="group" aria-label="React to message"></div>
     <button type="button" id="menuReply"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v3"/></svg>Reply</button>
@@ -404,6 +426,10 @@ $("loginForm").onsubmit = async e => {
 /* logout */
 $("logout").onclick = async () => {
   try {
+    stopPresence();
+    if (me) {
+      try { await Promise.race([setDoc(doc(db, "presence", me), { online: false, lastActive: serverTimestamp() }), new Promise(r => setTimeout(r, 1500))]); } catch(_){}
+    }
     await signOut(auth);
     location.reload();
   } catch(e) {
@@ -417,9 +443,10 @@ let peerReadAt = 0, marked = 0;
 let openStatusId = null;
 let statusTimer = 0, suppressClickUntil = 0;
 let peerTypingTimer = 0;
+let presenceTimer = 0, presenceBeat = 0, presenceTick = 0, unsubPresence = null, peerPresence = { online: false, ms: 0 }, presenceText = "";
 let hasInitialSnapshot = false;
 const animateIds = new Set();
-const animateHeartIds = new Set();
+const animateReactIds = new Map();
 let replyTo = null, menuId = null;   // reply being written / message the long-press menu is open on
 let limitN = PAGE, older = null;   // older = scroll position saved while loading more history
 const box = $("msgs"), ta = $("in"), sb = $("sb"), pill = $("pill");
@@ -428,8 +455,42 @@ const toBottom = () => { box.scrollTop = box.scrollHeight; pill.hidden = true; }
 box.addEventListener("scroll", () => { if (nearBottom()) pill.hidden = true; });
 pill.onclick = toBottom;
 
+/* Active now / minutes ago / Offline hours ago */
+function updatePresence(){
+  const p = peerPresence;
+  let t = "";
+  if (p.online) t = "Active now";
+  else if (p.ms) {
+    const mins = Math.max(0, Math.floor((Date.now() - p.ms) / 60000));
+    if (mins < 1) t = "Active just now";
+    else if (mins < 60) t = "Active " + mins + (mins === 1 ? " minute" : " minutes") + " ago";
+    else {
+      const h = Math.floor(mins / 60);
+      if (h < 24) t = "Offline " + h + (h === 1 ? " hour" : " hours") + " ago";
+      else { const d = Math.floor(h / 24); t = "Offline " + d + (d === 1 ? " day" : " days") + " ago"; }
+    }
+  }
+  presenceText = t;
+  $("peerAv").classList.toggle("active", !!p.online);
+  setStat();
+}
+function pushPresence(online){
+  if (!me || !navigator.onLine) return;
+  setDoc(doc(db, "presence", me), { online, lastActive: serverTimestamp() }).catch(() => {});
+}
+function stopPresence(){ clearInterval(presenceBeat); clearInterval(presenceTick); clearTimeout(presenceTimer); }
+function startPresence(){
+  stopPresence();
+  if (document.visibilityState === "visible") pushPresence(true);
+  presenceBeat = setInterval(() => { if (document.visibilityState === "visible") pushPresence(true); }, 30000);
+  presenceTick = setInterval(updatePresence, 30000);
+}
+document.addEventListener("visibilitychange", () => { if (me) pushPresence(document.visibilityState === "visible"); });
+addEventListener("pagehide", () => pushPresence(false));
+addEventListener("online", () => { if (document.visibilityState === "visible") pushPresence(true); });
+
 function setStat(txt){
-  $("stat").textContent = !navigator.onLine ? "Waiting for connection" : (txt || "");
+  $("stat").textContent = !navigator.onLine ? "Waiting for connection" : (txt || presenceText || "");
 }
 addEventListener("online", () => setStat()); addEventListener("offline", () => setStat());
 function flash(txt){ setStat(txt); clearTimeout(flashTimer); flashTimer = setTimeout(() => setStat(), 4000); }
@@ -444,11 +505,25 @@ function setPeerTyping(on){
 }
 
 const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
+/* date style for anything older than a week: "MDY" = 12/25/2026, "DMY" = 25/12/2026 */
+const DATE_ORDER = "MDY";
+const WEEKDAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+function fmtDate(d){
+  const mm = String(d.getMonth() + 1).padStart(2, "0"), dd = String(d.getDate()).padStart(2, "0"), yy = d.getFullYear();
+  return DATE_ORDER === "DMY" ? dd + "/" + mm + "/" + yy : mm + "/" + dd + "/" + yy;
+}
+function dayDiff(ms){
+  const a = new Date(); a.setHours(0, 0, 0, 0);
+  const b = new Date(ms); b.setHours(0, 0, 0, 0);
+  return Math.round((a - b) / 86400000);
+}
+/* Today, Yesterday, weekday name within the past week, then the full date */
 function dayLabel(ms){
-  const d = new Date(ms), now = new Date(), y = new Date(); y.setDate(now.getDate() - 1);
-  if (d.toDateString() === now.toDateString()) return "Today";
-  if (d.toDateString() === y.toDateString()) return "Yesterday";
-  return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" });
+  const n = dayDiff(ms);
+  if (n <= 0) return "Today";
+  if (n === 1) return "Yesterday";
+  if (n < 7) return WEEKDAYS[new Date(ms).getDay()];
+  return fmtDate(new Date(ms));
 }
 const clock = ms => new Date(ms).toLocaleTimeString("en-US", {
   hour: "numeric",
@@ -456,27 +531,8 @@ const clock = ms => new Date(ms).toLocaleTimeString("en-US", {
   hour12: true
 });
 function seenLabel(ms) {
-  const d = new Date(ms);
-  const now = new Date();
-  const yesterday = new Date();
-  yesterday.setDate(now.getDate() - 1);
-
-  const time = d.toLocaleTimeString("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true
-  });
-
-  if (d.toDateString() === now.toDateString()) {
-    return "Seen Today " + time;
-  }
-
-  if (d.toDateString() === yesterday.toDateString()) {
-    return "Seen Yesterday " + time;
-  }
-
-  const date = (d.getMonth() + 1) + "/" + d.getDate();
-  return "Seen at " + date + ", " + time;
+  const time = clock(ms);
+  return dayDiff(ms) < 7 ? "Seen " + dayLabel(ms) + " " + time : "Seen " + dayLabel(ms) + ", " + time;
 }
 
 const seenKey = () => "seen_" + me;
@@ -520,6 +576,7 @@ function render(mode){
     const mine = m.from === me;
     const row = el("div", "row " + (mine ? "mine" : "theirs") + (cp ? " cp" : " sp") + (cn ? " cn" : "") + (m.pending ? " pending" : ""));
     row.dataset.id = m.id;
+    if (menuId === m.id && !menu.hidden) row.classList.add("lifted");
 
     if (animateIds.has(m.id)) {
       row.classList.add("message-enter");
@@ -544,7 +601,8 @@ function render(mode){
 
     col.append(bub);
     if (m.from === me && !m.pending) {
-      const status = el("div", "t");
+      const status = el("div", "t status");
+      status.dataset.for = m.id;
 
       status.textContent = peerReadAt >= m.ms
         ? seenLabel(peerReadAt)
@@ -558,8 +616,19 @@ function render(mode){
         if (e.detail > 1 || Date.now() < suppressClickUntil) { clearTimeout(statusTimer); return; }
         clearTimeout(statusTimer);
         statusTimer = setTimeout(() => {
+          const was = nearBottom();
           openStatusId = openStatusId === m.id ? null : m.id;
-          render("quiet");
+          /* toggle in place (no redraw) so the line slides in under the message */
+          box.querySelectorAll(".t.status").forEach(x => {
+            const show = x.dataset.for === openStatusId;
+            if (show && x.hidden) { x.hidden = false; x.classList.remove("status-in"); void x.offsetWidth; x.classList.add("status-in"); }
+            else if (!show) x.hidden = true;
+          });
+          /* slide the messages up so the line stays visible above the text box */
+          if (openStatusId && was) {
+            const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+            box.scrollTo({ top: box.scrollHeight, behavior: calm ? "auto" : "smooth" });
+          }
         }, 280);
       });
 
@@ -575,9 +644,11 @@ function render(mode){
       REACTIONS.forEach(([e, name]) => {
         const n = counts.get(e); if (!n) return;
         const c = el("button", m.reactions[me] === e ? "on" : "", n > 1 ? e + " " + n : e);
-        if (animateHeartIds.has(m.id) && e === "\u2764\uFE0F") {
+        const pops = animateReactIds.get(m.id);
+        if (pops && pops.has(e)) {
           c.classList.add("heart-pop");
-          animateHeartIds.delete(m.id);
+          pops.delete(e);
+          if (!pops.size) animateReactIds.delete(m.id);
         }
         c.type = "button"; c.dataset.emoji = e;
         c.setAttribute("aria-label", name + " reaction" + (n > 1 ? " x" + n : "") + (m.reactions[me] === e ? ", yours. Tap to remove" : ""));
@@ -634,14 +705,13 @@ function listen(){
           return;
         }
 
-        const heartAdded = Object.keys(m.reactions).some(uid =>
-          m.reactions[uid] === "\u2764\uFE0F" &&
-          old.reactions[uid] !== "\u2764\uFE0F"
-        );
-
-        if (heartAdded) {
-          animateHeartIds.add(m.id);
-        }
+        Object.keys(m.reactions).forEach(uid => {
+          const em = m.reactions[uid];
+          if (em !== old.reactions[uid]) {
+            if (!animateReactIds.has(m.id)) animateReactIds.set(m.id, new Set());
+            animateReactIds.get(m.id).add(em);
+          }
+        });
       });
     }
 
@@ -685,7 +755,7 @@ function start(){
   msgs = []; positioned = false; box.textContent = "";
   hasInitialSnapshot = false;
   animateIds.clear();
-  animateHeartIds.clear();
+  animateReactIds.clear();
   peerReadAt = 0; marked = 0; limitN = PAGE; older = null;
   clearReply(); closeMenu();
   try{ seenAt = +localStorage.getItem(seenKey()) || 0; }catch(e){ seenAt = 0; }
@@ -720,6 +790,20 @@ function start(){
     clearTimeout(peerTypingTimer);
     setPeerTyping(false);
   });
+
+  /* Active now / last seen of the other person */
+  peerPresence = { online: false, ms: 0 }; presenceText = "";
+  $("peerAv").classList.remove("active");
+  unsubPresence = onSnapshot(doc(db, "presence", peer), { includeMetadataChanges: true }, snap => {
+    const d = snap.exists() ? snap.data() : null;
+    clearTimeout(presenceTimer);
+    const ms = d && d.lastActive ? d.lastActive.toMillis() : 0;
+    const live = !!d && d.online === true && !snap.metadata.fromCache;
+    peerPresence = { online: live, ms: ms || peerPresence.ms };
+    if (live) presenceTimer = setTimeout(() => { peerPresence.online = false; updatePresence(); }, 75000);   // heartbeats stopped
+    updatePresence();
+  }, () => {});
+  startPresence();
 }
 
 /* returning to the app: only jump when there is something new, so reading history is not interrupted */
@@ -737,6 +821,10 @@ onAuthStateChanged(auth, user => {
   if (unsubRead) { unsubRead(); unsubRead = null; }
   if (unsubTyping) { unsubTyping(); unsubTyping = null; }
   clearTimeout(peerTypingTimer);
+  if (unsubPresence) { unsubPresence(); unsubPresence = null; }
+  stopPresence();
+  peerPresence = { online: false, ms: 0 }; presenceText = "";
+  $("peerAv").classList.remove("active");
   $("typing").hidden = true;
   if (user && ALLOWED_UIDS.includes(user.uid)) {
     me = user.uid;
@@ -806,7 +894,11 @@ function jumpTo(id){
 }
 
 /* phone: long-press a bubble to get the Reply menu */
-function closeMenu(){ menu.hidden = true; menuId = null; }
+function closeMenu(){
+  menu.hidden = true; menuId = null;
+  $("menuBack").hidden = true;
+  box.querySelectorAll(".row.lifted").forEach(r => r.classList.remove("lifted"));
+}
 function openMenu(row, reactOnly){
   if (!row || !row.isConnected) return;
   const m = msgs.find(x => x.id === row.dataset.id);
@@ -816,6 +908,7 @@ function openMenu(row, reactOnly){
   $("menuReply").style.display = reactOnly ? "none" : "";
   $("menuCopy").style.display = reactOnly ? "none" : "";
   $("reacts").querySelectorAll("button").forEach(b => b.classList.toggle("on", m.reactions[me] === b.dataset.emoji));
+  $("menuBack").hidden = false;
   menu.hidden = false;
   const mw = menu.offsetWidth, mh = menu.offsetHeight;
   let top = r.top - mh - 8;
@@ -823,7 +916,10 @@ function openMenu(row, reactOnly){
   top = Math.max(8, Math.min(top, innerHeight - mh - 8));
   let left = m.from === me ? r.right - mw : r.left;
   left = Math.max(8, Math.min(left, innerWidth - mw - 8));
+  menu.style.setProperty("--oy", top < r.top ? "100%" : "0%");
+  menu.style.setProperty("--ox", m.from === me ? "100%" : "0%");
   menu.style.top = top + "px"; menu.style.left = left + "px";
+  row.classList.add("lifted");
   try{ if (navigator.vibrate) navigator.vibrate(12); }catch(e){}
 }
 $("menuReply").onclick = () => {
