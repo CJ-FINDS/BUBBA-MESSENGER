@@ -1357,21 +1357,32 @@ $("menuCopy").onclick = async () => {
 let lpTimer = 0, lpX = 0, lpY = 0, pressEl = null, lpKeyboardWasOpen = false;
 const unpress = () => { if (pressEl) { pressEl.classList.remove("pressing"); pressEl = null; } };
 const lpCancel = () => { clearTimeout(lpTimer); lpTimer = 0; unpress(); };
-box.addEventListener("pointerdown", e => {
-  if (e.pointerType === "mouse") return;
+// Android touch events are used here because the virtual keyboard can cancel
+// pointer events while the finger is still holding a message.
+box.addEventListener("touchstart", e => {
   const b = e.target.closest(".b");
-  if (!b) return;
+  if (!b || !e.touches || !e.touches.length) return;
+  const touch = e.touches[0];
   const row = b.closest(".row");
-  lpX = e.clientX; lpY = e.clientY;
+  lpX = touch.clientX; lpY = touch.clientY;
   const vv = window.visualViewport;
   lpKeyboardWasOpen = !!(vv && innerHeight - vv.height > 120);
   lpCancel();
   pressEl = b; b.classList.add("pressing");
-  lpTimer = setTimeout(() => { lpTimer = 0; unpress(); openMenu(row, false, lpKeyboardWasOpen); }, 450);
-});
-box.addEventListener("pointermove", e => { if (lpTimer && Math.hypot(e.clientX - lpX, e.clientY - lpY) > 10) lpCancel(); });
-["pointerup", "pointercancel", "pointerleave"].forEach(t => box.addEventListener(t, lpCancel));
-box.addEventListener("scroll", () => { lpCancel(); closeMenu(); });
+  lpTimer = setTimeout(() => {
+    lpTimer = 0;
+    unpress();
+    openMenu(row, false, lpKeyboardWasOpen);
+  }, 500);
+}, { passive: true });
+box.addEventListener("touchmove", e => {
+  if (!lpTimer || !e.touches || !e.touches.length) return;
+  const touch = e.touches[0];
+  if (Math.hypot(touch.clientX - lpX, touch.clientY - lpY) > 12) lpCancel();
+}, { passive: true });
+["touchend", "touchcancel"].forEach(t => box.addEventListener(t, lpCancel, { passive: true }));
+// Do not cancel the long-press or close the menu merely because the viewport
+// shifts when Android opens the keyboard or restores focus to the composer.
 box.addEventListener("contextmenu", e => {
   if (!matchMedia("(hover:none)").matches) return;
   const b = e.target.closest(".b");
