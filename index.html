@@ -1378,6 +1378,16 @@ box.addEventListener("contextmenu", e => {
   e.preventDefault();
   if (menu.hidden) openMenu(b.closest(".row"));
 });
+// Keep the message composer focused during touch interactions with messages
+// and the reaction menu. On Android, the default pointer focus change can blur
+// the textarea and dismiss the software keyboard. Prevent that focus change
+// without blocking the app's touch/pointer handlers or the emoji click.
+document.addEventListener("pointerdown", e => {
+  if (e.pointerType !== "touch" && e.pointerType !== "pen") return;
+  if (document.activeElement !== ta) return;
+  if (e.target.closest(".b") || e.target.closest("#menu")) e.preventDefault();
+}, true);
+
 document.addEventListener("pointerdown", e => { if (!menu.hidden && !menu.contains(e.target)) closeMenu(); }, true);
 
 /* phone: swipe to reply with elastic feedback */
