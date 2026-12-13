@@ -134,7 +134,7 @@ header{position:relative;z-index:41;display:flex;align-items:center;gap:12px;pad
 
 /* messages */
 #wrap{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
-#msgs{flex:1;overflow-y:auto;padding:12px 0 8px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;transition:mask-image .2s ease;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 12px,#000 calc(100% - 12px),transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 12px,#000 calc(100% - 12px),transparent 100%)}
+#msgs{flex:1;min-height:0;overflow-y:auto;padding:12px 0 20px;scroll-padding-bottom:20px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;transition:mask-image .2s ease;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 12px,#000 calc(100% - 12px),transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 12px,#000 calc(100% - 12px),transparent 100%)}
 #msgs.at-top{-webkit-mask-image:linear-gradient(to bottom,#000 0,#000 calc(100% - 12px),transparent 100%);mask-image:linear-gradient(to bottom,#000 0,#000 calc(100% - 12px),transparent 100%)}
 #msgs.at-bottom{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 12px,#000 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 12px,#000 100%)}
 #msgs.at-top.at-bottom{-webkit-mask-image:none;mask-image:none}
@@ -526,10 +526,15 @@ $("theme").onclick = () => setTheme(document.documentElement.dataset.theme === "
 
 /* keep layout above the keyboard (iPhone) */
 function fit(){
-  document.documentElement.style.setProperty("--h", (window.visualViewport ? visualViewport.height : innerHeight) + "px");
+  const vh = window.visualViewport ? visualViewport.height : innerHeight;
+  document.documentElement.style.setProperty("--h", vh + "px");
   window.scrollTo(0, 0);
 }
-const refit = () => { const was = nearBottom(); fit(); if (was) toBottom(); };
+const refit = () => {
+  const was = nearBottom();
+  fit();
+  if (was) requestAnimationFrame(() => requestAnimationFrame(toBottom));
+};
 if (window.visualViewport) {
   visualViewport.addEventListener("resize", refit);
   let vvRaf = 0;
@@ -1296,7 +1301,7 @@ function closeMenu(animate){
   menu.classList.add("closing");
   setTimeout(finish, 150);
 }
-function openMenu(row, reactOnly){
+function openMenu(row, reactOnly, keepKeyboard = false){
   if (!row || !row.isConnected) return;
   const m = msgs.find(x => x.id === row.dataset.id);
   if (!m) return;
@@ -1320,6 +1325,21 @@ function openMenu(row, reactOnly){
   box.classList.add("menu-open");
   row.classList.add("lifted");
   try{ if (navigator.vibrate) navigator.vibrate(12); }catch(e){}
+  // Restore the message composer focus if the phone keyboard was open before the long-press.
+  if (keepKeyboard) {
+    requestAnimationFrame(() => {
+      ta.focus({ preventScroll: true });
+      requestAnimationFrame(() => {
+        const vv = window.visualViewport;
+        const visibleHeight = vv ? vv.height : innerHeight;
+        const menuHeight = menu.offsetHeight;
+        const currentTop = parseFloat(menu.style.top) || 8;
+        if (currentTop + menuHeight > visibleHeight - 8) {
+          menu.style.top = Math.max(8, visibleHeight - menuHeight - 8) + "px";
+        }
+      });
+    });
+  }
 }
 $("menuReply").onclick = () => {
   const m = msgs.find(x => x.id === menuId);
@@ -1334,7 +1354,7 @@ $("menuCopy").onclick = async () => {
   catch(e) { flash("Unable to copy"); }
 };
 
-let lpTimer = 0, lpX = 0, lpY = 0, pressEl = null;
+let lpTimer = 0, lpX = 0, lpY = 0, pressEl = null, lpKeyboardWasOpen = false;
 const unpress = () => { if (pressEl) { pressEl.classList.remove("pressing"); pressEl = null; } };
 const lpCancel = () => { clearTimeout(lpTimer); lpTimer = 0; unpress(); };
 box.addEventListener("pointerdown", e => {
@@ -1343,9 +1363,11 @@ box.addEventListener("pointerdown", e => {
   if (!b) return;
   const row = b.closest(".row");
   lpX = e.clientX; lpY = e.clientY;
+  const vv = window.visualViewport;
+  lpKeyboardWasOpen = !!(vv && innerHeight - vv.height > 120);
   lpCancel();
   pressEl = b; b.classList.add("pressing");
-  lpTimer = setTimeout(() => { lpTimer = 0; unpress(); openMenu(row); }, 450);
+  lpTimer = setTimeout(() => { lpTimer = 0; unpress(); openMenu(row, false, lpKeyboardWasOpen); }, 450);
 });
 box.addEventListener("pointermove", e => { if (lpTimer && Math.hypot(e.clientX - lpX, e.clientY - lpY) > 10) lpCancel(); });
 ["pointerup", "pointercancel", "pointerleave"].forEach(t => box.addEventListener(t, lpCancel));
