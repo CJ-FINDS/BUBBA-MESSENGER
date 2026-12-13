@@ -24,9 +24,11 @@
   --accent:#1F6EA5;
   --avatar:#A9DDF7;
   --avatar-fg:#FFFFFF;
+  --shim:rgba(255,255,255,.65);
   --h:100dvh;
 }
 [data-theme=dark]{
+  --shim:rgba(255,255,255,.12);
   --bg:#102333;
   --surface:#193247;
   --line:#29485E;
@@ -165,7 +167,9 @@ header{position:relative;z-index:41;display:flex;align-items:center;gap:12px;pad
   word-break:normal;
   min-width:0;
   touch-action:pan-y;
+  transition:transform .3s cubic-bezier(.34,1.56,.64,1);
 }
+.b.pressing{transform:scale(.95);transition:transform .45s ease-out}
 .mine .b{background:var(--mine);color:#fff}
 .theirs .b{background:var(--theirs);color:var(--text)}
 .mine.cp .b{border-top-right-radius:6px}.mine.cn .b{border-bottom-right-radius:6px}
@@ -234,8 +238,8 @@ form#send{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + 
 #in{flex:1;resize:none;min-height:40px;max-height:120px;overflow-y:auto;scrollbar-width:none;-ms-overflow-style:none;padding:10px 14px;border:1px solid var(--line);border-radius:20px;background:var(--bg);color:var(--text);font:inherit;line-height:1.35;outline:none;transition:border-color .18s ease,height .12s ease}
 #in::-webkit-scrollbar{display:none}
 #in:focus{border-color:var(--mine)}
-#sb{width:40px;height:40px;border-radius:50%;background:var(--mine);color:#fff;display:grid;place-items:center;flex:none;transition:transform .18s cubic-bezier(.34,1.56,.64,1),background-color .2s ease,opacity .2s ease}
-#sb:disabled{opacity:.4;cursor:default}
+#sb{width:40px;height:40px;border-radius:50%;background:var(--mine);color:#fff;display:grid;place-items:center;flex:none;overflow:hidden;transition:transform .32s cubic-bezier(.34,1.56,.64,1),width .24s ease,margin-left .24s ease,background-color .2s ease,opacity .18s ease}
+#sb:disabled{width:0;margin-left:-8px;opacity:0;transform:scale(.3);pointer-events:none;cursor:default}
 #sb:active:not(:disabled){transform:scale(.82)}
 #sb svg{transition:transform .2s ease;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 #sb:active:not(:disabled) svg{transform:translate(2px,-2px)}
@@ -274,7 +278,7 @@ form#send{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + 
 #menu button:active{background:var(--bg)}
 
 /* swipe to reply */
-#msgs{overflow-x:hidden}
+#msgs{overflow-x:hidden;touch-action:pan-y}
 .row.message-enter{animation:messageEnter .3s cubic-bezier(.2,.8,.2,1) both}
 @keyframes messageEnter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 .mine.message-enter{animation-name:messageEnterMine}
@@ -321,6 +325,60 @@ form#send{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + 
 .row.sw{transition:none;transform:translateX(var(--sw,0px))}
 .row.sw::before{content:"\21A9";position:absolute;left:-34px;top:50%;transform:translateY(-50%) scale(var(--sc,1));font-size:22px;line-height:1;color:var(--accent);opacity:var(--op,0);transition:color .15s}
 .row.sw.armed::before{color:var(--mine)}
+
+/* ===== extra interactions ===== */
+/* swipe left: times slide in */
+.row .tm{position:absolute;left:100%;top:50%;transform:translateY(-50%);padding-left:10px;font-size:11px;color:var(--muted);white-space:nowrap;opacity:var(--tp,0);pointer-events:none;transition:opacity .15s}
+#msgs.dragx .row{transition:none;transform:translateX(var(--tx,0px))}
+#msgs.dragx .row .tm{transition:none}
+
+/* tiny avatar under the last message Bubba has seen */
+.seenav{margin:3px 2px 0;line-height:0}
+.seenav.pop{animation:seenIn .32s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes seenIn{from{opacity:0;transform:translateY(-6px) scale(.4)}to{opacity:1;transform:none}}
+
+/* emoji-only messages */
+.mine .b.emo,.theirs .b.emo{background:none;padding:0 2px;line-height:1.15}
+.b.emo.e1{font-size:46px}.b.emo.e2{font-size:38px}.b.emo.e3{font-size:32px}
+.b.emopop{animation:emoPop .5s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes emoPop{from{opacity:0;transform:scale(.3) translateY(10px)}to{opacity:1;transform:none}}
+.row.lifted .b.emo{box-shadow:none}
+
+/* big heart on double-tap */
+.bigheart{position:fixed;z-index:62;pointer-events:none;font-size:68px;line-height:1;transform:translate(-50%,-50%);animation:bigHeart .95s cubic-bezier(.2,.8,.2,1) both}
+@keyframes bigHeart{
+  0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}
+  25%{opacity:1;transform:translate(-50%,-50%) scale(1.25)}
+  45%{transform:translate(-50%,-50%) scale(1)}
+  80%{opacity:1;transform:translate(-50%,-60%) scale(1)}
+  100%{opacity:0;transform:translate(-50%,-90%) scale(1.05)}
+}
+
+/* "love you" hearts */
+.lheart{position:fixed;z-index:62;pointer-events:none;line-height:1;opacity:0;animation:loveUp 1.4s ease-out both}
+@keyframes loveUp{
+  0%{opacity:0;transform:translate(0,0) scale(.4) rotate(0)}
+  15%{opacity:1;transform:translate(calc(var(--dx) * .15),calc(var(--dy) * .15)) scale(1.1) rotate(calc(var(--rot) * .2))}
+  100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.9) rotate(var(--rot))}
+}
+.b.lovepulse{animation:lovePulse .55s ease-out}
+@keyframes lovePulse{0%{transform:scale(1)}35%{transform:scale(1.1)}100%{transform:scale(1)}}
+
+/* loading placeholders */
+#skel{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;gap:10px;padding:12px 12px 14px;pointer-events:none;overflow:hidden}
+.sk{position:relative;height:36px;border-radius:18px;overflow:hidden;background:var(--theirs)}
+.sk.mine{align-self:flex-end;background:var(--mine);opacity:.28}
+.sk.theirs{align-self:flex-start}
+.sk::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,var(--shim),transparent);transform:translateX(-100%);animation:shim 1.3s ease-in-out infinite}
+@keyframes shim{to{transform:translateX(100%)}}
+.sk.w1{width:52%}.sk.w2{width:68%;height:52px}.sk.w3{width:44%}.sk.w4{width:60%}.sk.w5{width:36%}.sk.w6{width:56%;height:48px}
+
+@media (prefers-reduced-motion:reduce){
+  .b,.b.pressing{transition:none}.b.pressing{transform:none}
+  .seenav.pop,.b.emopop,.b.lovepulse,.sk::after{animation:none}
+  .bigheart,.lheart{display:none}
+  .row .tm{transition:none}
+}
 </style>
 </head>
 <body>
@@ -350,6 +408,9 @@ form#send{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + 
   </header>
   <div id="wrap">
     <div id="msgs" aria-label="Messages"></div>
+    <div id="skel" aria-hidden="true" hidden>
+      <div class="sk theirs w1"></div><div class="sk theirs w2"></div><div class="sk mine w3"></div><div class="sk theirs w4"></div><div class="sk mine w5"></div><div class="sk theirs w6"></div>
+    </div>
     <div id="empty" hidden>
       <div class="em">👋</div>
       <p>Say hi to Bubba</p>
@@ -556,7 +617,7 @@ const animateIds = new Set();
 const animateReactIds = new Map();
 const prevReactionCounts = new Map(); // per message id -> Map(emoji -> count)
 let replyTo = null, menuId = null;
-let older = null;
+let older = null, skelDone = false, skelTimer = 0;
 const rowCache = new Map(), miscCache = new Map();
 const box = $("msgs"), ta = $("in"), sb = $("sb"), pill = $("pill");
 const nearBottom = () => box.scrollHeight - box.scrollTop - box.clientHeight < 120;
@@ -671,7 +732,51 @@ function markRead(){
   setDoc(doc(db, "reads", me), { lastReadAt: serverTimestamp() }, { merge: true }).catch(() => { marked = 0; });
 }
 
-function buildRow(m, cp, cn, statusText){
+/* ===== extra interactions: helpers ===== */
+const REDUCE = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const LOVE_RE = /(?:^|[^a-z])(?:i\s*)?love\s*you+(?![a-z])/i;   // love you, loveyou, i love you, iloveyou
+const LOVE_HEARTS = ["\u2764\uFE0F", "\uD83D\uDC96", "\uD83D\uDC95", "\uD83D\uDC97", "\uD83D\uDC93"];
+const SEGMENTER = window.Intl && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
+const EMO_RE = /^(?:\p{Extended_Pictographic}|\p{Regional_Indicator})/u;
+function emojiCount(text){
+  const t = String(text || "").trim();
+  if (!t || t.length > 40) return 0;
+  const parts = (SEGMENTER ? [...SEGMENTER.segment(t)].map(x => x.segment) : Array.from(t)).filter(x => x.trim());
+  if (parts.length < 1 || parts.length > 3) return 0;
+  return parts.every(p => p.codePointAt(0) > 0xFF && EMO_RE.test(p)) ? parts.length : 0;
+}
+function bubbleOf(id){ return id && box.querySelector('.row[data-id="' + CSS.escape(id) + '"] .b'); }
+function loveBurst(id){
+  if (REDUCE()) return;
+  const b = bubbleOf(id);
+  const r = b ? b.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 2, width: 0, height: 0 };
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2, spread = Math.min(r.width || 80, 180);
+  for (let i = 0; i < 16; i++) {
+    const h = el("div", "lheart", LOVE_HEARTS[i % LOVE_HEARTS.length]);
+    h.setAttribute("aria-hidden", "true");
+    h.style.cssText = "left:" + (cx + (Math.random() - .5) * spread) + "px;top:" + cy + "px;font-size:" + (14 + Math.random() * 18) + "px;" +
+      "--dx:" + ((Math.random() - .5) * 120) + "px;--dy:" + (-(110 + Math.random() * 150)) + "px;--rot:" + ((Math.random() - .5) * 50) + "deg;" +
+      "animation-duration:" + (1.1 + Math.random() * .9) + "s;animation-delay:" + (Math.random() * .35) + "s";
+    document.body.append(h);
+    h.addEventListener("animationend", () => h.remove());
+    setTimeout(() => h.remove(), 3500);
+  }
+  if (b) { b.classList.add("lovepulse"); b.addEventListener("animationend", () => b.classList.remove("lovepulse"), { once: true }); }
+}
+function bigHeart(row){
+  if (REDUCE() || !row) return;
+  const b = row.querySelector(".b"); if (!b) return;
+  const r = b.getBoundingClientRect();
+  const h = el("div", "bigheart", "\u2764\uFE0F");
+  h.setAttribute("aria-hidden", "true");
+  h.style.left = (r.left + r.width / 2) + "px";
+  h.style.top = (r.top + r.height / 2) + "px";
+  document.body.append(h);
+  h.addEventListener("animationend", () => h.remove());
+  setTimeout(() => h.remove(), 1400);
+}
+
+function buildRow(m, cp, cn, statusText, seenMark){
   const mine = m.from === me;
   const row = el("div", "row " + (mine ? "mine" : "theirs") + (cp ? " cp" : " sp") + (cn ? " cn" : "") + (m.pending ? " pending" : ""));
   row.dataset.id = m.id;
@@ -692,6 +797,14 @@ function buildRow(m, cp, cn, statusText){
     bub.append(q);
   }
   bub.append(document.createTextNode(m.text));
+  const emo = m.reply ? 0 : emojiCount(m.text);
+  if (emo) {
+    bub.classList.add("emo", "e" + emo);
+    if (row.classList.contains("message-enter")) {
+      bub.classList.add("emopop");
+      bub.addEventListener("animationend", () => bub.classList.remove("emopop"), { once: true });
+    }
+  }
 
   if (!cp) col.append(el("div", "t", clock(m.ms)));
   col.append(bub);
@@ -753,7 +866,16 @@ function buildRow(m, cp, cn, statusText){
   const xbtn = el("button", "rbtn reactb");
   xbtn.type = "button"; xbtn.setAttribute("aria-label", "React"); xbtn.innerHTML = REACT_ICON;
 
+  if (seenMark) {
+    const sa = el("div", "seenav pop");
+    sa.setAttribute("aria-hidden", "true");
+    sa.append(avatar(peer, 16));
+    sa.addEventListener("animationend", () => sa.classList.remove("pop"), { once: true });
+    col.append(sa);
+  }
+
   if (mine) row.append(xbtn, rbtn, col); else row.append(col, rbtn, xbtn);
+  row.append(el("div", "tm", clock(m.ms)));
   return row;
 }
 
@@ -771,7 +893,7 @@ function render(mode){
   };
   let divEl = null;
 
-  $("empty").hidden = msgs.length > 0;
+  $("empty").hidden = msgs.length > 0 || !skelDone;
 
   if (canLoadMore()) {
     nodes.push(misc("more", () => {
@@ -780,6 +902,12 @@ function render(mode){
       more.onclick = loadOlder;
       return more;
     }));
+  }
+
+  let lastSeenId = null;
+  for (let k = msgs.length - 1; k >= 0; k--) {
+    const x = msgs[k];
+    if (x.from === me && !x.pending && peerReadAt && x.ms <= peerReadAt) { lastSeenId = x.id; break; }
   }
 
   msgs.forEach((m, i) => {
@@ -803,11 +931,11 @@ function render(mode){
       m.text, m.ms, m.from, m.pending ? 1 : 0, cp ? 1 : 0, cn ? 1 : 0,
       m.reply ? m.reply.id + "|" + m.reply.from + "|" + m.reply.text : "",
       Object.keys(m.reactions).sort().map(k => k + m.reactions[k]).join(","),
-      statusText
+      statusText, m.id === lastSeenId ? 1 : 0
     ].join("\u0001");
     let ent = rowCache.get(m.id);
     if (!ent || ent.sig !== sig) {
-      ent = { sig, row: buildRow(m, cp, cn, statusText) };
+      ent = { sig, row: buildRow(m, cp, cn, statusText, m.id === lastSeenId) };
       rowCache.set(m.id, ent);
       fresh.push(ent.row.querySelector(".b"));
     }
@@ -882,9 +1010,12 @@ function watch(seg, q){
   if (seg.unsub) seg.unsub();
   seg.unsub = onSnapshot(q, { includeMetadataChanges: true }, snap => onSeg(seg, snap), () => {
     flash("Unable to load messages");
+    endSkel();
     if (older && older.seg === seg) older = null;
   });
 }
+
+function endSkel(){ clearTimeout(skelTimer); skelDone = true; $("skel").hidden = true; }
 
 function listen(){
   stopMsgs();
@@ -907,12 +1038,14 @@ function onSeg(seg, snap){
   msgs = [];
   for (let i = segs.length - 1; i >= 0; i--) msgs.push(...segs[i].list);
 
+  const loveNew = [];
   if (hasInitialSnapshot && seg === segs[0] && !older) {
     const previousMessages = new Map(prev.map(m => [m.id, m]));
     msgs.forEach(m => {
       const old = previousMessages.get(m.id);
       if (!old) {
         animateIds.add(m.id);
+        if (LOVE_RE.test(String(m.text || "")) && Date.now() - m.ms < 120000) loveNew.push(m.id);
         return;
       }
       Object.keys(m.reactions).forEach(uid => {
@@ -926,6 +1059,7 @@ function onSeg(seg, snap){
   }
 
   hasInitialSnapshot = true;
+  if (seg === segs[0] && (snap.docs.length || !snap.metadata.fromCache)) endSkel();
   announce(prev, msgs);
 
   let mode;
@@ -936,6 +1070,10 @@ function onSeg(seg, snap){
     mode = "quiet";
   }
   render(mode);
+  if (loveNew.length && document.visibilityState === "visible") {
+    const id = loveNew[loveNew.length - 1];
+    requestAnimationFrame(() => loveBurst(id));
+  }
 }
 
 function announce(prev, cur){
@@ -976,6 +1114,8 @@ function start(){
   animateReactIds.clear();
   prevReactionCounts.clear();
   peerReadAt = 0; marked = 0; older = null; rowCache.clear(); miscCache.clear();
+  skelDone = false; $("skel").hidden = false; clearTimeout(skelTimer);
+  skelTimer = setTimeout(() => { endSkel(); render("quiet"); }, 7000);
   clearReply(); closeMenu();
   try{ seenAt = +localStorage.getItem(seenKey()) || 0; }catch(e){ seenAt = 0; }
   $("peerName").textContent = "Bubba Patotiee";
@@ -1046,7 +1186,7 @@ onAuthStateChanged(auth, user => {
     start();
   } else {
     if (user) { signOut(auth); $("err").textContent = "This account isn't allowed to use this chat."; }
-    me = null; msgs = []; box.textContent = ""; rowCache.clear(); miscCache.clear();
+    me = null; msgs = []; box.textContent = ""; rowCache.clear(); miscCache.clear(); clearTimeout(skelTimer); $("skel").hidden = true;
     clearReply(); closeMenu();
     $("chat").hidden = true; $("login").hidden = false;
   }
@@ -1175,8 +1315,9 @@ $("menuCopy").onclick = async () => {
   catch(e) { flash("Unable to copy"); }
 };
 
-let lpTimer = 0, lpX = 0, lpY = 0;
-const lpCancel = () => { clearTimeout(lpTimer); lpTimer = 0; };
+let lpTimer = 0, lpX = 0, lpY = 0, pressEl = null;
+const unpress = () => { if (pressEl) { pressEl.classList.remove("pressing"); pressEl = null; } };
+const lpCancel = () => { clearTimeout(lpTimer); lpTimer = 0; unpress(); };
 box.addEventListener("pointerdown", e => {
   if (e.pointerType === "mouse") return;
   const b = e.target.closest(".b");
@@ -1184,7 +1325,8 @@ box.addEventListener("pointerdown", e => {
   const row = b.closest(".row");
   lpX = e.clientX; lpY = e.clientY;
   lpCancel();
-  lpTimer = setTimeout(() => { lpTimer = 0; openMenu(row); }, 450);
+  pressEl = b; b.classList.add("pressing");
+  lpTimer = setTimeout(() => { lpTimer = 0; unpress(); openMenu(row); }, 450);
 });
 box.addEventListener("pointermove", e => { if (lpTimer && Math.hypot(e.clientX - lpX, e.clientY - lpY) > 10) lpCancel(); });
 ["pointerup", "pointercancel", "pointerleave"].forEach(t => box.addEventListener(t, lpCancel));
@@ -1242,13 +1384,45 @@ const swEnd = e => {
 };
 ["pointerup", "pointercancel"].forEach(t => box.addEventListener(t, swEnd));
 
+/* phone: drag the chat left to reveal every message's time */
+const TX_MAX = 76;
+let lsw = null;
+box.addEventListener("pointerdown", e => {
+  if (e.pointerType === "mouse" || !menu.hidden) return;
+  lsw = { x: e.clientX, y: e.clientY, on: false };
+});
+box.addEventListener("pointermove", e => {
+  if (!lsw) return;
+  const dx = e.clientX - lsw.x, dy = e.clientY - lsw.y;
+  if (!lsw.on) {
+    if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { lsw = null; return; }
+    if (dx < -12 && -dx > Math.abs(dy)) lsw.on = true; else return;
+  }
+  lpCancel();
+  const pull = Math.max(0, -dx - 8);
+  box.classList.add("dragx");
+  box.style.setProperty("--tx", -Math.min(pull, TX_MAX) + "px");
+  box.style.setProperty("--tp", Math.min(pull / (TX_MAX * .7), 1));
+});
+const lswEnd = () => {
+  if (lsw && lsw.on) {
+    box.classList.remove("dragx");
+    box.style.removeProperty("--tx");
+    box.style.removeProperty("--tp");
+  }
+  lsw = null;
+};
+["pointerup", "pointercancel"].forEach(t => box.addEventListener(t, lswEnd));
+
 /* double-tap / double-click to heart */
 const HEART = REACTIONS[0][0];
 function heart(row){
   clearTimeout(statusTimer);
   suppressClickUntil = Date.now() + 450;
   const m = row && msgs.find(x => x.id === row.dataset.id);
-  if (!m || m.pending || m.reactions[me] === HEART) return;
+  if (!m || m.pending) return;
+  bigHeart(row);
+  if (m.reactions[me] === HEART) return;
   try{ if (navigator.vibrate) navigator.vibrate(10); }catch(_){}
   react(m.id, HEART);
 }
