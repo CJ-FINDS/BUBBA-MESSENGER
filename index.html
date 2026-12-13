@@ -1325,21 +1325,9 @@ function openMenu(row, reactOnly, keepKeyboard = false){
   box.classList.add("menu-open");
   row.classList.add("lifted");
   try{ if (navigator.vibrate) navigator.vibrate(12); }catch(e){}
-  // Restore the message composer focus if the phone keyboard was open before the long-press.
-  if (keepKeyboard) {
-    requestAnimationFrame(() => {
-      ta.focus({ preventScroll: true });
-      requestAnimationFrame(() => {
-        const vv = window.visualViewport;
-        const visibleHeight = vv ? vv.height : innerHeight;
-        const menuHeight = menu.offsetHeight;
-        const currentTop = parseFloat(menu.style.top) || 8;
-        if (currentTop + menuHeight > visibleHeight - 8) {
-          menu.style.top = Math.max(8, visibleHeight - menuHeight - 8) + "px";
-        }
-      });
-    });
-  }
+  // Do not refocus the composer here. It is already focused while the
+  // keyboard is open; calling focus() again can make Android reposition it.
+  // Opening the message menu must leave the keyboard and its viewport alone.
 }
 $("menuReply").onclick = () => {
   const m = msgs.find(x => x.id === menuId);
