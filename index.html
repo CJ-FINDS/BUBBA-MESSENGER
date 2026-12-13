@@ -1343,18 +1343,25 @@ $("menuCopy").onclick = async () => {
 };
 
 let lpTimer = 0, lpX = 0, lpY = 0, pressEl = null, lpKeyboardWasOpen = false;
+let lpTouchScrollTop = 0, lpTouchLock = false, lpTouchMoved = false;
 const unpress = () => { if (pressEl) { pressEl.classList.remove("pressing"); pressEl = null; } };
 const lpCancel = () => { clearTimeout(lpTimer); lpTimer = 0; unpress(); };
-// Android touch events are used here because the virtual keyboard can cancel
-// pointer events while the finger is still holding a message.
+// When the composer is focused, take ownership of the message touch gesture.
+// This prevents Android's default touch handling from blurring the textarea
+// (which dismisses the software keyboard). Vertical movement is scrolled by
+// this handler so the message list remains scrollable while the keyboard stays up.
 box.addEventListener("touchstart", e => {
   const b = e.target.closest(".b");
   if (!b || !e.touches || !e.touches.length) return;
   const touch = e.touches[0];
   const row = b.closest(".row");
   lpX = touch.clientX; lpY = touch.clientY;
+  lpTouchScrollTop = box.scrollTop;
+  lpTouchLock = document.activeElement === ta;
+  lpTouchMoved = false;
   const vv = window.visualViewport;
-  lpKeyboardWasOpen = !!(vv && innerHeight - vv.height > 120);
+  lpKeyboardWasOpen = lpTouchLock || !!(vv && innerHeight - vv.height > 120);
+  if (lpTouchLock && e.cancelable) e.preventDefault();
   lpCancel();
   pressEl = b; b.classList.add("pressing");
   lpTimer = setTimeout(() => {
@@ -1362,13 +1369,25 @@ box.addEventListener("touchstart", e => {
     unpress();
     openMenu(row, false, lpKeyboardWasOpen);
   }, 500);
-}, { passive: true });
+}, { passive: false, capture: true });
 box.addEventListener("touchmove", e => {
-  if (!lpTimer || !e.touches || !e.touches.length) return;
+  if (!e.touches || !e.touches.length) return;
   const touch = e.touches[0];
-  if (Math.hypot(touch.clientX - lpX, touch.clientY - lpY) > 12) lpCancel();
-}, { passive: true });
-["touchend", "touchcancel"].forEach(t => box.addEventListener(t, lpCancel, { passive: true }));
+  const dx = touch.clientX - lpX, dy = touch.clientY - lpY;
+  if (Math.hypot(dx, dy) > 12) {
+    lpTouchMoved = true;
+    lpCancel();
+  }
+  if (lpTouchLock && Math.abs(dy) > Math.abs(dx) && e.cancelable) {
+    box.scrollTop = lpTouchScrollTop - dy;
+    e.preventDefault();
+  }
+}, { passive: false, capture: true });
+["touchend", "touchcancel"].forEach(t => box.addEventListener(t, () => {
+  lpCancel();
+  lpTouchLock = false;
+  lpTouchMoved = false;
+}, { passive: true, capture: true }));
 // Do not cancel the long-press or close the menu merely because the viewport
 // shifts when Android opens the keyboard or restores focus to the composer.
 box.addEventListener("contextmenu", e => {
