@@ -229,9 +229,8 @@ header{position:relative;z-index:41;display:flex;align-items:center;gap:12px;pad
 
 #menu #reacts{display:flex;gap:2px;padding:2px 2px 4px;margin-bottom:2px;border-bottom:1px solid var(--line)}
 #menu #reacts button{padding:4px 6px;border-radius:50%;font-size:24px;line-height:1;transition:transform .14s cubic-bezier(.34,1.56,.64,1),background-color .18s}
-#menu #reacts button:hover{transform:translateY(-2px) scale(1.15)}
+@media (hover:hover){#menu #reacts button:hover{transform:translateY(-2px) scale(1.15)}}
 #menu #reacts button.on{background:var(--bg)}
-#menu #reacts button.hot{transform:translateY(-10px) scale(1.55);position:relative;z-index:2}
 .row.hl .b{animation:hl 1.4s ease-out}
 @keyframes hl{0%,55%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:0 0 0 3px transparent}}
 @media (prefers-reduced-motion:reduce){.row.hl .b{animation:none;box-shadow:0 0 0 3px var(--accent)}.row{transition:none}#msgs{scroll-behavior:auto}}
@@ -292,14 +291,16 @@ form#send{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + 
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 @keyframes menuIn{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:scale(1)}}
 @keyframes menuOut{to{opacity:0;transform:scale(.85)}}
-#menu #reacts button{animation:emojiIn .3s cubic-bezier(.34,1.56,.64,1) backwards;transition:transform .12s ease}
+/* reaction emojis: smooth springy rise while sliding (Facebook-style) */
+#menu #reacts button{animation:emojiIn .3s cubic-bezier(.34,1.56,.64,1) backwards;transition:transform .22s cubic-bezier(.34,1.56,.64,1),background-color .18s}
 #menu #reacts button:nth-child(1){animation-delay:.04s}
 #menu #reacts button:nth-child(2){animation-delay:.08s}
 #menu #reacts button:nth-child(3){animation-delay:.12s}
 #menu #reacts button:nth-child(4){animation-delay:.16s}
 #menu #reacts button:nth-child(5){animation-delay:.2s}
 #menu #reacts button:nth-child(6){animation-delay:.24s}
-#menu #reacts button:active{transform:scale(1.35)}
+#menu #reacts button.hot{transform:translateY(-9px) scale(1.35);position:relative;z-index:2}
+#menu #reacts.sliding button:not(.hot){transform:scale(.88)}
 @keyframes emojiIn{from{opacity:0;transform:translateY(8px) scale(.4)}to{opacity:1;transform:none}}
 .row.lifted .b{position:relative;z-index:45;transform:scale(1.04);box-shadow:0 10px 28px rgba(16,35,51,.35);transition:transform .18s cubic-bezier(.2,.9,.3,1.25),box-shadow .18s}
 @media (prefers-reduced-motion:reduce){#menuBack,#menu,#menu.closing,#menu #reacts button{animation:none}.row.lifted .b{transform:none;transition:none}}
@@ -328,19 +329,6 @@ form#send{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + 
   transform-origin:0 0;
 }
 @media (prefers-reduced-motion:reduce){.fly{display:none}}
-
-/* reaction emoji flight */
-.rfly{
-  position:fixed;z-index:61;pointer-events:none;
-  font-size:22px;line-height:1;
-  animation:rfly .5s cubic-bezier(.2,.8,.2,1) forwards;
-}
-@keyframes rfly{
-  0%{opacity:1;transform:translate(0,0) scale(.6)}
-  60%{opacity:1;transform:translate(var(--dx),var(--dy)) scale(1.15)}
-  100%{opacity:0;transform:translate(var(--dx),calc(var(--dy) + 8px)) scale(1)}
-}
-@media (prefers-reduced-motion:reduce){ .rfly{display:none} }
 
 /* copy toast */
 #toast{position:fixed;left:50%;bottom:88px;transform:translateX(-50%) translateY(6px);background:var(--surface);border:1px solid var(--line);color:var(--text);padding:8px 16px;border-radius:20px;font-size:13px;box-shadow:0 6px 20px rgba(16,35,51,.2);opacity:0;pointer-events:none;transition:opacity .18s ease,transform .22s cubic-bezier(.34,1.56,.64,1);z-index:70}
@@ -1427,28 +1415,9 @@ REACTIONS.forEach(([e, name]) => {
   $("reacts").append(b);
 });
 
-/* flight of emoji from menu to bubble */
-function reactFlight(emoji, fromEl, id){
-  if (!fromEl || REDUCE()) return null;
-  const row = id && box.querySelector('.row[data-id="' + CSS.escape(id) + '"]');
-  if (!row) return null;
-  const target = row.querySelector(".b") || row;
-  const a = fromEl.getBoundingClientRect(), b = target.getBoundingClientRect();
-  const f = el("div", "rfly", emoji);
-  f.setAttribute("aria-hidden", "true");
-  f.style.left = (a.left + a.width / 2 - 11) + "px";
-  f.style.top = (a.top + a.height / 2 - 11) + "px";
-  f.style.setProperty("--dx", ((b.left + b.width / 2) - (a.left + a.width / 2)) + "px");
-  f.style.setProperty("--dy", ((b.top + b.height / 2) - (a.top + a.height / 2)) + "px");
-  document.body.append(f);
-  setTimeout(() => f.remove(), 700);
-  return f;
-}
-
-function react(id, emoji, sourceEl){
+function react(id, emoji){
   const m = msgs.find(x => x.id === id);
   if (!m || m.pending || m.failed || !me) return;
-  reactFlight(emoji, sourceEl, id);
   const adding = m.reactions[me] !== emoji;
   const val = adding ? emoji : deleteField();
   updateDoc(doc(db, "messages", id), new FieldPath("reactions", me), val).catch(() => flash("Reaction not saved"));
@@ -1457,10 +1426,10 @@ function react(id, emoji, sourceEl){
 $("reacts").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
   const id = menuId;
-  const src = b;
+  const emoji = b.dataset.emoji;
   closeMenu(false);
   try{ if (navigator.vibrate) navigator.vibrate(8); }catch(_){}
-  if (id) react(id, src.dataset.emoji, src);
+  if (id) react(id, emoji);
 };
 
 function setReply(m){
@@ -1493,6 +1462,7 @@ function jumpTo(id){
 
 function closeMenu(animate){
   if (hotBtn) { hotBtn.classList.remove("hot"); hotBtn = null; }
+  $("reacts").classList.remove("sliding");
   if (menu.hidden) { menuId = null; $("menuBack").hidden = true; box.classList.remove("menu-open"); return; }
   const finish = () => {
     menu.hidden = true; menuId = null;
@@ -1554,6 +1524,7 @@ function slideHot(x, y){
     if (hotBtn) hotBtn.classList.remove("hot");
     hotBtn = b || null;
     if (hotBtn) { hotBtn.classList.add("hot"); try{ if (navigator.vibrate) navigator.vibrate(4); }catch(_){} }
+    $("reacts").classList.toggle("sliding", !!hotBtn);
   }
 }
 
@@ -1621,9 +1592,10 @@ box.addEventListener("touchend", e => {
     if (hotBtn) { hotBtn.classList.remove("hot"); hotBtn = null; }
     if (b && !menu.hidden) {
       const id = menuId;
+      const emoji = b.dataset.emoji;
       closeMenu(false);
       try{ if (navigator.vibrate) navigator.vibrate(8); }catch(_){}
-      if (id) react(id, b.dataset.emoji, b);
+      if (id) react(id, emoji);
     }
     return;
   }
@@ -1633,6 +1605,7 @@ box.addEventListener("touchcancel", () => {
   lpCancel();
   lpTouchLock = false; lpTouchMoved = false; lpTarget = null; lpFired = false;
   if (hotBtn) { hotBtn.classList.remove("hot"); hotBtn = null; }
+  $("reacts").classList.remove("sliding");
 }, { passive: true, capture: true });
 // Do not cancel the long-press or close the menu merely because the viewport
 // shifts when Android opens the keyboard or restores focus to the composer.
@@ -1785,7 +1758,7 @@ box.addEventListener("click", e => {
   if (fr) { retryFailed(fr.closest(".row").dataset.id); return; }
 
   const chipBtn = e.target.closest(".rx button");
-  if (chipBtn) { react(chipBtn.closest(".row").dataset.id, chipBtn.dataset.emoji, chipBtn); return; }
+  if (chipBtn) { react(chipBtn.closest(".row").dataset.id, chipBtn.dataset.emoji); return; }
   const xb = e.target.closest(".reactb");
   if (xb) { openMenu(xb.closest(".row"), true); return; }
   const rb = e.target.closest(".rbtn");
