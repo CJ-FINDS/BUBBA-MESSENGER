@@ -77,8 +77,11 @@ header{position:relative;z-index:41;display:flex;align-items:center;gap:12px;pad
   display:flex;
   align-items:center;
   gap:8px;
-  padding:6px 12px 10px;
-  flex:none;
+  padding:0 12px;
+  margin-top:2px;
+  margin-bottom:0;
+  border:0;
+  background:transparent;
   transition:opacity .18s ease,transform .18s ease;
 }
 #typing.anim-out{opacity:0;transform:translateY(6px)}
@@ -1880,6 +1883,10 @@ function flyOut(text){
   if (flight) { clearTimeout(flight.timer); flight.ghost.remove(); flight = null; }
   const r = ta.getBoundingClientRect();
   const g = el("div", "fly", text.slice(0, 200));
+  const cs = getComputedStyle(ta);
+g.style.font = cs.font;
+g.style.lineHeight = cs.lineHeight;
+g.style.letterSpacing = cs.letterSpacing;
   g.setAttribute("aria-hidden", "true");
   document.body.append(g);
   g.style.left = Math.round(Math.max(8, r.right - g.offsetWidth - 4)) + "px";
@@ -1975,17 +1982,30 @@ function discardFailed(id){
   render("quiet");
 }
 
+
 $("send").onsubmit = e => {
   e.preventDefault();
+
   const text = ta.value.trim();
   if (!text || !me) return;
+
   stopTyping();
-  flyOut(text);
-  const reply = replyTo ? { id: replyTo.id, from: replyTo.from, text: replyTo.text } : null;
-  ta.value = ""; grow(); ta.focus();
+
+  const reply = replyTo
+    ? { id: replyTo.id, from: replyTo.from, text: replyTo.text }
+    : null;
+
+  // Keep the floating animation for normal messages only.
+  if (!reply) flyOut(text);
+
+  ta.value = "";
+  grow();
+  ta.focus();
+
   clearReply();
   sendMessage(text, reply);
 };
+
 </script>
 </body>
 </html>
