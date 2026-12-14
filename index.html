@@ -299,9 +299,24 @@ form#send{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + 
 #menu #reacts button:nth-child(4){animation-delay:.16s}
 #menu #reacts button:nth-child(5){animation-delay:.2s}
 #menu #reacts button:nth-child(6){animation-delay:.24s}
-#menu #reacts button.hot{transform:translateY(-9px) scale(1.35);position:relative;z-index:2}
-#menu #reacts.sliding button:not(.hot){transform:scale(.88)}
-@keyframes emojiIn{from{opacity:0;transform:translateY(8px) scale(.4)}to{opacity:1;transform:none}}
+#menu #reacts.lift button,#hbar.lift button{transform:translateY(-6px) scale(1.1)}
+#menu #reacts button.hot,#hbar button.hot{transform:translateY(-9px) scale(1.35);position:relative;z-index:2}
+#menu #reacts.sliding button:not(.hot),#hbar.sliding button:not(.hot){transform:translateY(-3px) scale(.92)}
+@keyframes emojiIn{from{opacity:0;transform:translateY(16px) scale(.3)}to{opacity:1;transform:none}}
+
+/* hover bar (mouse): the emojis rise as soon as a message is hovered */
+#hbar{position:fixed;z-index:44;display:flex;gap:2px;padding:4px 6px;background:var(--surface);border:1px solid var(--line);border-radius:24px;box-shadow:0 8px 24px rgba(16,35,51,.25);transform-origin:var(--ox,50%) var(--oy,100%);animation:menuIn .2s cubic-bezier(.2,.9,.3,1.25) both}
+#hbar.closing{animation:menuOut .12s ease both}
+#hbar button{padding:4px 6px;border-radius:50%;font-size:24px;line-height:1;animation:emojiIn .3s cubic-bezier(.34,1.56,.64,1) backwards;transition:transform .22s cubic-bezier(.34,1.56,.64,1),background-color .18s}
+#hbar button:nth-child(1){animation-delay:.03s}
+#hbar button:nth-child(2){animation-delay:.07s}
+#hbar button:nth-child(3){animation-delay:.11s}
+#hbar button:nth-child(4){animation-delay:.15s}
+#hbar button:nth-child(5){animation-delay:.19s}
+#hbar button:nth-child(6){animation-delay:.23s}
+#hbar button.on{background:var(--bg)}
+@media (hover:hover) and (pointer:fine){.rbtn.reactb{display:none!important}}
+@media (prefers-reduced-motion:reduce){#hbar,#hbar.closing,#hbar button{animation:none}}
 .row.lifted .b{position:relative;z-index:45;transform:scale(1.04);box-shadow:0 10px 28px rgba(16,35,51,.35);transition:transform .18s cubic-bezier(.2,.9,.3,1.25),box-shadow .18s}
 @media (prefers-reduced-motion:reduce){#menuBack,#menu,#menu.closing,#menu #reacts button{animation:none}.row.lifted .b{transform:none;transition:none}}
 #menu button{display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:10px;font-size:15px;color:var(--text);transition:background-color .15s}
@@ -355,16 +370,6 @@ form#send{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + 
 @keyframes emoPop{from{opacity:0;transform:scale(.3) translateY(10px)}to{opacity:1;transform:none}}
 .row.lifted .b.emo{box-shadow:none}
 
-/* big heart on double-tap */
-.bigheart{position:fixed;z-index:62;pointer-events:none;font-size:68px;line-height:1;transform:translate(-50%,-50%);animation:bigHeart .95s cubic-bezier(.2,.8,.2,1) both}
-@keyframes bigHeart{
-  0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}
-  25%{opacity:1;transform:translate(-50%,-50%) scale(1.25)}
-  45%{transform:translate(-50%,-50%) scale(1)}
-  80%{opacity:1;transform:translate(-50%,-60%) scale(1)}
-  100%{opacity:0;transform:translate(-50%,-90%) scale(1.05)}
-}
-
 /* floating emoji bursts ("love you" hearts and partner reactions) */
 .lheart{position:fixed;z-index:62;pointer-events:none;line-height:1;opacity:0;animation:loveUp 1.4s ease-out both}
 @keyframes loveUp{
@@ -388,7 +393,7 @@ form#send{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + 
 @media (prefers-reduced-motion:reduce){
   .b,.b.pressing{transition:none}.b.pressing{transform:none}
   .b.emopop,.b.lovepulse,.sk::after{animation:none}
-  .bigheart,.lheart{display:none}
+  .lheart{display:none}
   .row .tm{transition:none}
   #skel{transition:none}
 }
@@ -451,6 +456,7 @@ form#send{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + 
     <button id="sb" type="submit" disabled aria-label="Send"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
   </form>
   <div id="menuBack" hidden></div>
+  <div id="hbar" role="group" aria-label="React to message" hidden></div>
   <div id="menu" hidden>
     <div id="reacts" role="group" aria-label="React to message"></div>
     <button type="button" id="menuReply"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v3"/></svg>Reply</button>
@@ -835,19 +841,6 @@ function flushLove(){
   const id = lovePending; lovePending = null;
   requestAnimationFrame(() => setTimeout(() => loveBurst(id), 350));
 }
-function bigHeart(row){
-  if (REDUCE() || !row) return;
-  const b = row.querySelector(".b"); if (!b) return;
-  const r = b.getBoundingClientRect();
-  const h = el("div", "bigheart", "\u2764\uFE0F");
-  h.setAttribute("aria-hidden", "true");
-  h.style.left = (r.left + r.width / 2) + "px";
-  h.style.top = (r.top + r.height / 2) + "px";
-  document.body.append(h);
-  h.addEventListener("animationend", () => h.remove());
-  setTimeout(() => h.remove(), 1400);
-}
-
 function buildRow(m, cp, cn, statusText, seenMark){
   const mine = m.from === me;
   const row = el("div", "row " + (mine ? "mine" : "theirs") + (cp ? " cp" : " sp") + (cn ? " cn" : "") + (m.pending ? " pending" : "") + (m.failed ? " failed" : ""));
@@ -1065,6 +1058,7 @@ function render(mode){
   });
 
   tighten(fresh);
+  if (hbRow && !hbRow.isConnected) hbHide(true);
 
   /* open status line and lifted row follow current state */
   box.querySelectorAll(".t.status").forEach(x => x.classList.toggle("open", x.dataset.for === openStatusId));
@@ -1461,8 +1455,9 @@ function jumpTo(id){
 }
 
 function closeMenu(animate){
+  hbHide(true);
   if (hotBtn) { hotBtn.classList.remove("hot"); hotBtn = null; }
-  $("reacts").classList.remove("sliding");
+  $("reacts").classList.remove("sliding", "lift");
   if (menu.hidden) { menuId = null; $("menuBack").hidden = true; box.classList.remove("menu-open"); return; }
   const finish = () => {
     menu.hidden = true; menuId = null;
@@ -1477,6 +1472,7 @@ function closeMenu(animate){
 }
 function openMenu(row, reactOnly, keepKeyboard = false){
   if (!row || !row.isConnected || row.classList.contains("failed")) return;
+  hbHide(true);
   const m = msgs.find(x => x.id === row.dataset.id);
   if (!m) return;
   const r = row.querySelector(".b").getBoundingClientRect();
@@ -1517,9 +1513,23 @@ $("menuCopy").onclick = async () => {
 };
 
 /* slide-to-react: keep the finger down after the long-press and slide over an emoji */
+/* the emoji whose column is nearest to x lights up, however far the pointer is vertically;
+   well outside the bar's width nothing is picked, so sliding away cancels */
+function emojiAtX(bar, x){
+  const bs = bar.querySelectorAll("button");
+  if (!bs.length) return null;
+  const first = bs[0].getBoundingClientRect(), last = bs[bs.length - 1].getBoundingClientRect();
+  if (x < first.left - 28 || x > last.right + 28) return null;
+  let best = null, bd = Infinity;
+  bs.forEach(b => {
+    const r = b.getBoundingClientRect(), d = Math.abs(x - (r.left + r.width / 2));
+    if (d < bd) { bd = d; best = b; }
+  });
+  return best;
+}
 function slideHot(x, y){
-  const t = document.elementFromPoint(x, y);
-  const b = t && t.closest ? t.closest("#reacts button") : null;
+  $("reacts").classList.add("lift");
+  const b = emojiAtX($("reacts"), x);
   if (b !== hotBtn) {
     if (hotBtn) hotBtn.classList.remove("hot");
     hotBtn = b || null;
@@ -1567,7 +1577,7 @@ box.addEventListener("touchmove", e => {
   const touch = e.touches[0];
   if (lpFired && !menu.hidden) {
     if (e.cancelable) e.preventDefault();
-    slideHot(touch.clientX, touch.clientY);
+    if (Math.hypot(touch.clientX - lpX, touch.clientY - lpY) > 10) slideHot(touch.clientX, touch.clientY);
     return;
   }
   const dx = touch.clientX - lpX, dy = touch.clientY - lpY;
@@ -1605,7 +1615,7 @@ box.addEventListener("touchcancel", () => {
   lpCancel();
   lpTouchLock = false; lpTouchMoved = false; lpTarget = null; lpFired = false;
   if (hotBtn) { hotBtn.classList.remove("hot"); hotBtn = null; }
-  $("reacts").classList.remove("sliding");
+  $("reacts").classList.remove("sliding", "lift");
 }, { passive: true, capture: true });
 // Do not cancel the long-press or close the menu merely because the viewport
 // shifts when Android opens the keyboard or restores focus to the composer.
@@ -1627,6 +1637,99 @@ document.addEventListener("pointerdown", e => {
 }, true);
 
 document.addEventListener("pointerdown", e => { if (!menu.hidden && !menu.contains(e.target)) closeMenu(); }, true);
+
+/* computer: hovering a message raises the emoji bar, no click needed */
+const hbar = $("hbar");
+let hbId = null, hbRow = null, hbHot = null, hbHideT = 0, hbFinishT = 0;
+REACTIONS.forEach(([e, name]) => {
+  const b = el("button", "", e);
+  b.type = "button"; b.dataset.emoji = e; b.setAttribute("aria-label", name);
+  hbar.append(b);
+});
+function hbPlace(row){
+  const r = row.querySelector(".b").getBoundingClientRect();
+  const mw = hbar.offsetWidth, mh = hbar.offsetHeight, mine = row.classList.contains("mine");
+  let top = r.top - mh - 6;
+  const above = top >= 70;
+  if (!above) top = r.bottom + 6;
+  top = Math.max(8, Math.min(top, innerHeight - mh - 8));
+  const left = Math.max(8, Math.min(mine ? r.right - mw : r.left, innerWidth - mw - 8));
+  hbar.style.setProperty("--oy", above ? "100%" : "0%");
+  hbar.style.setProperty("--ox", mine ? "100%" : "0%");
+  hbar.style.top = top + "px"; hbar.style.left = left + "px";
+}
+function hbShow(row){
+  clearTimeout(hbHideT); clearTimeout(hbFinishT);
+  const m = msgs.find(x => x.id === row.dataset.id);
+  if (!m || m.pending || m.failed) return;
+  hbRow = row; hbId = m.id; hbHot = null;
+  hbar.classList.remove("closing", "lift", "sliding");
+  hbar.querySelectorAll("button").forEach(b => {
+    b.classList.remove("hot");
+    b.classList.toggle("on", m.reactions[me] === b.dataset.emoji);
+  });
+  hbar.hidden = true; void hbar.offsetWidth; hbar.hidden = false;   /* restart the rise animation */
+  hbPlace(row);
+}
+function hbHide(now){
+  clearTimeout(hbHideT); clearTimeout(hbFinishT);
+  hbRow = null; hbId = null; hbHot = null;
+  if (hbar.hidden) return;
+  const finish = () => {
+    hbar.hidden = true;
+    hbar.classList.remove("closing", "lift", "sliding");
+    hbar.querySelectorAll(".hot").forEach(b => b.classList.remove("hot"));
+  };
+  if (now || REDUCE()) { finish(); return; }
+  hbar.classList.add("closing");
+  hbFinishT = setTimeout(finish, 130);
+}
+/* any cursor movement over the message or the bar lifts every emoji; the one nearest the cursor rises most */
+function hbMove(x){
+  if (hbar.hidden || !hbRow) return;
+  hbar.classList.add("lift");
+  const b = emojiAtX(hbar, x);
+  if (b !== hbHot) {
+    if (hbHot) hbHot.classList.remove("hot");
+    hbHot = b;
+    if (b) b.classList.add("hot");
+    hbar.classList.toggle("sliding", !!b);
+  }
+}
+const isMouse = e => e.pointerType === "mouse";
+box.addEventListener("pointerover", e => {
+  if (!isMouse(e) || e.buttons || !menu.hidden) return;
+  const b = e.target.closest(".b");
+  if (!b) return;
+  const row = b.closest(".row");
+  if (!row || row.classList.contains("failed") || row.classList.contains("pending")) return;
+  clearTimeout(hbHideT);
+  if (hbRow !== row) hbShow(row);
+});
+box.addEventListener("pointermove", e => {
+  if (isMouse(e) && hbRow && e.target.closest(".b")) hbMove(e.clientX);
+});
+box.addEventListener("pointerout", e => {
+  if (!isMouse(e) || !hbRow) return;
+  const from = e.target.closest(".b");
+  if (!from) return;
+  const to = e.relatedTarget;
+  if (to && to.closest && (to.closest("#hbar") || to.closest(".b") === from)) return;
+  hbHideT = setTimeout(() => hbHide(), 160);
+});
+box.addEventListener("scroll", () => { if (!hbar.hidden) hbHide(true); });
+hbar.addEventListener("pointerenter", e => { if (isMouse(e)) clearTimeout(hbHideT); });
+hbar.addEventListener("pointermove", e => { if (isMouse(e)) hbMove(e.clientX); });
+hbar.addEventListener("pointerleave", e => { if (isMouse(e)) hbHideT = setTimeout(() => hbHide(), 160); });
+hbar.addEventListener("pointerdown", e => e.preventDefault());   /* keep focus in the composer */
+hbar.addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  const id = hbId, emoji = b.dataset.emoji;
+  hbHide(true);
+  if (id) react(id, emoji);
+});
+document.addEventListener("visibilitychange", () => { if (document.hidden) hbHide(true); });
 
 /* phone: swipe to reply with elastic feedback */
 const SW_MAX = 72, SW_AT = 56;
@@ -1722,7 +1825,6 @@ function heart(row){
   suppressClickUntil = Date.now() + 450;
   const m = row && msgs.find(x => x.id === row.dataset.id);
   if (!m || m.pending || m.failed) return;
-  bigHeart(row);
   if (m.reactions[me] === HEART) return;
   try{ if (navigator.vibrate) navigator.vibrate(10); }catch(_){}
   react(m.id, HEART);
