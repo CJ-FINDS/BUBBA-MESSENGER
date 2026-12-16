@@ -639,6 +639,7 @@ $("logout").onclick = async () => {
 /* chat state */
 let me = null, peer = null, segs = [], unsubRead = null, unsubTyping = null, msgs = [], seenAt = 0, positioned = false, flashTimer = 0;
 let peerReadAt = 0, marked = 0;
+let synced = false;                          // true once the server has confirmed the messages
 let openStatusId = null;
 let statusTimer = 0, suppressClickUntil = 0;
 let peerTypingTimer = 0, peerTypingHideTimer = 0;
@@ -741,19 +742,20 @@ addEventListener("online", () => setStat()); addEventListener("offline", () => s
 function flash(txt){ setStat(txt); clearTimeout(flashTimer); flashTimer = setTimeout(() => setStat(), 4000); }
 
 function setPeerTyping(on){
-  const typingEl = $("typing");
-  if (on && typingEl.hidden) {
-    const was = nearBottom();
-    clearTimeout(peerTypingHideTimer);
-    typingEl.classList.remove("anim-out");
-    typingEl.hidden = false;
-    if (was) toBottom();
-  } else if (!on && !typingEl.hidden) {
-    clearTimeout(peerTypingHideTimer);
-    typingEl.classList.add("anim-out");
+  const t = $("typing");
+  clearTimeout(peerTypingHideTimer);
+  if (on) {
+    t.classList.remove("anim-out");
+    if (t.hidden) {
+      const was = nearBottom();
+      t.hidden = false;
+      if (was) toBottom();
+    }
+  } else if (!t.hidden) {
+    t.classList.add("anim-out");
     peerTypingHideTimer = setTimeout(() => {
-      typingEl.hidden = true;
-      typingEl.classList.remove("anim-out");
+      t.hidden = true;
+      t.classList.remove("anim-out");
     }, 180);
   }
 }
@@ -1260,6 +1262,12 @@ function onSeg(seg, snap){
   }
   incomingNew = newIn;
 
+  /* a message that arrives while you are looking at the chat is not "new" */
+  if (synced && newIn.length && document.visibilityState === "visible" && !box.querySelector(".newdiv")) {
+    seenAt = Math.max(...msgs.map(m => m.ms));
+  }
+  if (seg === segs[0] && !snap.metadata.fromCache) synced = true;
+
   let mode;
   if (older && older.seg === seg) {
     if (seg.list.length || !snap.metadata.fromCache) { mode = older; older = null; }
@@ -1317,6 +1325,7 @@ function loadOlder(){
 function start(){
   stopMsgs(); msgs = []; positioned = false; box.textContent = "";
   hasInitialSnapshot = false;
+  synced = false;
   animateIds.clear();
   animateReactIds.clear();
   prevReactionCounts.clear();
@@ -1363,7 +1372,7 @@ function start(){
     const d = snap.exists() ? snap.data() : null;
     clearTimeout(presenceTimer);
     const ms = d && d.lastActive ? d.lastActive.toMillis() : 0;
-    const live = !!d && d.online === true && !snap.metadata.fromCache;
+    const live = !!d && d.online === true && !snap.metadata.fromCache && Date.now() - ms < 130000;
     peerPresence = { online: live, ms: ms || peerPresence.ms };
     if (live) presenceTimer = setTimeout(() => { peerPresence.online = false; updatePresence(); }, 130000);
     updatePresence();
